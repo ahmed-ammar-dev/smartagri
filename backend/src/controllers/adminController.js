@@ -4,7 +4,12 @@ const pool = require('../config/database');
 exports.getAllUsers = async (req, res) => {
   try {
     const result = await pool.query(
-      'SELECT id, nom, email, date_inscription, role FROM utilisateurs ORDER BY date_inscription DESC'
+      `SELECT u.id, u.nom, u.email, u.date_inscription, u.role,
+              COUNT(p.id)::int AS nb_parcelles
+       FROM utilisateurs u
+       LEFT JOIN parcelles p ON p.id_utilisateur = u.id
+       GROUP BY u.id
+       ORDER BY u.date_inscription DESC`
     );
     res.json(result.rows);
   } catch (error) {
@@ -16,13 +21,12 @@ exports.getAllUsers = async (req, res) => {
 // PUT - Changer le rôle d'un utilisateur
 exports.updateUserRole = async (req, res) => {
   try {
-    const { role } = req.body;
-    if (!['agriculteur', 'admin'].includes(role)) {
-      return res.status(400).json({ message: 'Rôle invalide.' });
+    if (req.params.id === req.user.id) {
+      return res.status(400).json({ message: 'Vous ne pouvez pas modifier votre propre rôle.' });
     }
     const result = await pool.query(
       'UPDATE utilisateurs SET role = $1 WHERE id = $2 RETURNING id, nom, email, role',
-      [role, req.params.id]
+      [req.body.role, req.params.id]
     );
     if (result.rows.length === 0) return res.status(404).json({ message: 'Utilisateur non trouvé.' });
     res.json({ message: 'Rôle mis à jour.', user: result.rows[0] });
@@ -35,7 +39,7 @@ exports.updateUserRole = async (req, res) => {
 // DELETE - Supprimer un utilisateur
 exports.deleteUser = async (req, res) => {
   try {
-    if (parseInt(req.params.id) === req.user.id) {
+    if (req.params.id === req.user.id) {
       return res.status(400).json({ message: 'Vous ne pouvez pas supprimer votre propre compte.' });
     }
     const result = await pool.query('DELETE FROM utilisateurs WHERE id = $1 RETURNING id', [req.params.id]);
@@ -51,16 +55,16 @@ exports.deleteUser = async (req, res) => {
 exports.getGlobalStats = async (req, res) => {
   try {
     const [users, parcelles, cultures, interventions] = await Promise.all([
-      pool.query('SELECT COUNT(*) as total FROM utilisateurs'),
-      pool.query('SELECT COUNT(*) as total FROM parcelles'),
-      pool.query('SELECT COUNT(*) as total FROM cultures'),
-      pool.query('SELECT COUNT(*) as total FROM interventions'),
+      pool.query('SELECT COUNT(*)::int AS total FROM utilisateurs'),
+      pool.query('SELECT COUNT(*)::int AS total FROM parcelles'),
+      pool.query('SELECT COUNT(*)::int AS total FROM cultures'),
+      pool.query('SELECT COUNT(*)::int AS total FROM interventions'),
     ]);
     res.json({
-      total_utilisateurs: parseInt(users.rows[0].total),
-      total_parcelles: parseInt(parcelles.rows[0].total),
-      total_cultures: parseInt(cultures.rows[0].total),
-      total_interventions: parseInt(interventions.rows[0].total),
+      total_utilisateurs: users.rows[0].total,
+      total_parcelles: parcelles.rows[0].total,
+      total_cultures: cultures.rows[0].total,
+      total_interventions: interventions.rows[0].total,
     });
   } catch (error) {
     console.error('Admin stats error:', error);

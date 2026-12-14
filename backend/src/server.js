@@ -4,6 +4,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 
+const sanitizeBody = require('./middleware/sanitize');
 const authRoutes = require('./routes/auth');
 const parcelleRoutes = require('./routes/parcelles');
 const meteoRoutes = require('./routes/meteo');
@@ -11,18 +12,26 @@ const dashboardRoutes = require('./routes/dashboard');
 const adminRoutes = require('./routes/admin');
 const exportRoutes = require('./routes/export');
 
+if (!process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET manquant : définissez-le dans backend/.env (voir .env.example).');
+}
+
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Origines autorisées : CORS_ORIGINS="https://mon-domaine.tn,http://localhost:3000"
+const DEFAULT_ORIGINS = ['http://localhost:3000', 'http://localhost:5173', 'http://localhost:4173'];
+const allowedOrigins = process.env.CORS_ORIGINS
+  ? process.env.CORS_ORIGINS.split(',').map((origin) => origin.trim()).filter(Boolean)
+  : DEFAULT_ORIGINS;
+
 // Middleware
 app.use(helmet());
-app.use(cors({
-  origin: ['http://localhost:3000', 'http://localhost:5173'],
-  credentials: true
-}));
-app.use(morgan('dev'));
-app.use(express.json());
+app.use(cors({ origin: allowedOrigins, credentials: true }));
+if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
+app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true }));
+app.use(sanitizeBody);
 
 // Routes
 app.use('/api/auth', authRoutes);
@@ -34,10 +43,10 @@ app.use('/api/export', exportRoutes);
 
 // Route de test
 app.get('/api/health', (req, res) => {
-  res.json({ 
-    status: 'OK', 
+  res.json({
+    status: 'OK',
     message: '🌱 SmartAgri API is running!',
-    timestamp: new Date().toISOString()
+    timestamp: new Date().toISOString(),
   });
 });
 
@@ -47,16 +56,25 @@ app.use((req, res) => {
 });
 
 // Gestion globale des erreurs
+// eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ message: 'Données JSON invalides.' });
+  }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ message: 'Données trop volumineuses.' });
+  }
   console.error('Server error:', err);
   res.status(500).json({ message: 'Erreur interne du serveur.' });
 });
 
-app.listen(PORT, () => {
-  console.log(`\n🌱 SmartAgri Backend API`);
-  console.log(`📡 Server running on http://localhost:${PORT}`);
-  console.log(`🔗 Health check: http://localhost:${PORT}/api/health`);
-  console.log(`📋 Environment: ${process.env.NODE_ENV || 'development'}\n`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`\n🌱 SmartAgri Backend API`);
+    console.log(`📡 Server running on http://localhost:${PORT}`);
+    console.log(`🔗 Health check: http://localhost:${PORT}/api/health`);
+    console.log(`📋 Environment: ${process.env.NODE_ENV || 'development'}\n`);
+  });
+}
 
 module.exports = app;

@@ -52,7 +52,7 @@ exports.updateCulture = async (req, res) => {
     const { nom_culture, date_semis, date_recolte_prevue, statut, notes } = req.body;
     const result = await pool.query(
       `UPDATE cultures SET nom_culture = $1, date_semis = $2, date_recolte_prevue = $3, 
-       statut = $4, notes = $5 WHERE id = $6 AND id_parcelle = $7 RETURNING *`,
+       statut = COALESCE($4, statut), notes = $5 WHERE id = $6 AND id_parcelle = $7 RETURNING *`,
       [nom_culture, date_semis, date_recolte_prevue, statut, notes, req.params.id, req.params.parcelleId]
     );
     if (result.rows.length === 0) return res.status(404).json({ message: 'Culture non trouvée.' });

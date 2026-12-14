@@ -1,18 +1,31 @@
 const jwt = require('jsonwebtoken');
+const pool = require('../config/database');
 
-const auth = (req, res, next) => {
+// Vérifie le token JWT puis recharge l'utilisateur depuis la base :
+// un compte supprimé ou un rôle modifié par l'administrateur est pris en compte
+// immédiatement, sans attendre l'expiration du token.
+const auth = async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ message: 'Accès refusé. Token manquant.' });
+  }
+
+  let payload;
   try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ message: 'Accès refusé. Token manquant.' });
-    }
-
-    const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded;
-    next();
-  } catch (error) {
+    payload = jwt.verify(authHeader.slice(7), process.env.JWT_SECRET);
+  } catch {
     return res.status(401).json({ message: 'Token invalide ou expiré.' });
+  }
+
+  try {
+    const result = await pool.query('SELECT id, email, role FROM utilisateurs WHERE id = $1', [payload.id]);
+    if (result.rows.length === 0) {
+      return res.status(401).json({ message: 'Compte introuvable ou supprimé.' });
+    }
+    req.user = result.rows[0];
+    return next();
+  } catch (error) {
+    return next(error);
   }
 };
 

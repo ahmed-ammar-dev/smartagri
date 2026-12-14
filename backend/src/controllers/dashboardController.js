@@ -64,8 +64,8 @@ exports.getRecoltesEvolution = async (req, res) => {
     const result = await pool.query(
       `SELECT 
         TO_CHAR(r.date_recolte, 'YYYY-MM') as mois,
-        SUM(r.quantite_kg) as total_kg,
-        SUM(r.quantite_kg * r.prix_vente_unitaire) as total_revenus
+        SUM(r.quantite_kg)::float8 as total_kg,
+        COALESCE(SUM(r.quantite_kg * r.prix_vente_unitaire), 0)::float8 as total_revenus
        FROM recoltes r 
        JOIN parcelles p ON r.id_parcelle = p.id
        WHERE p.id_utilisateur = $1 
@@ -85,7 +85,7 @@ exports.getRecoltesEvolution = async (req, res) => {
 exports.getDepensesRepartition = async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT d.categorie, SUM(d.montant) as total
+      `SELECT d.categorie, SUM(d.montant)::float8 as total
        FROM depenses d 
        JOIN parcelles p ON d.id_parcelle = p.id
        WHERE p.id_utilisateur = $1
@@ -143,7 +143,7 @@ exports.getRecentActivity = async (req, res) => {
 
     const recoltes = await pool.query(
       `SELECT 'recolte' as type, 'Récolte' as label, 
-        CONCAT(r.quantite_kg, ' kg - ', r.qualite) as description, 
+        CONCAT(r.quantite_kg, ' kg', CASE WHEN r.qualite IS NOT NULL THEN ' - ' || r.qualite ELSE '' END) as description, 
         r.date_recolte as date, p.nom as parcelle
        FROM recoltes r JOIN parcelles p ON r.id_parcelle = p.id
        WHERE p.id_utilisateur = $1

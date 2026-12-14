@@ -1,5 +1,11 @@
 require('dotenv').config();
-const { Pool } = require('pg');
+const { Pool, types } = require('pg');
+
+// Les colonnes DATE sont renvoyées telles quelles ("AAAA-MM-JJ").
+// Par défaut, pg les convertit en Date à minuit heure locale : une fois
+// sérialisées en JSON (UTC), elles affichent la veille en Tunisie (UTC+1)
+// et chaque modification reculait la date d'un jour.
+types.setTypeParser(1082, (value) => value);
 
 const pool = new Pool({
   host: process.env.DB_HOST || 'localhost',
@@ -10,7 +16,7 @@ const pool = new Pool({
 });
 
 pool.on('connect', () => {
-  console.log('✅ Connected to PostgreSQL database');
+  if (process.env.NODE_ENV !== 'test') console.log('✅ Connected to PostgreSQL database');
 });
 
 pool.on('error', (err) => {

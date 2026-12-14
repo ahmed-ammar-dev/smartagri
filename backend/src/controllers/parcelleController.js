@@ -4,12 +4,29 @@ const pool = require('../config/database');
 exports.getAll = async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT p.*, 
-        (SELECT COUNT(*) FROM cultures c WHERE c.id_parcelle = p.id) as nb_cultures,
-        (SELECT COALESCE(SUM(r.quantite_kg * r.prix_vente_unitaire), 0) FROM recoltes r WHERE r.id_parcelle = p.id) as total_revenus,
-        (SELECT COALESCE(SUM(d.montant), 0) FROM depenses d WHERE d.id_parcelle = p.id) as total_depenses
-      FROM parcelles p 
-      WHERE p.id_utilisateur = $1 
+      `SELECT p.*,
+        COALESCE(c.nb_cultures, 0)::int AS nb_cultures,
+        COALESCE(c.nb_cultures_actives, 0)::int AS nb_cultures_actives,
+        c.cultures_en_cours,
+        COALESCE(r.total_revenus, 0)::float8 AS total_revenus,
+        COALESCE(d.total_depenses, 0)::float8 AS total_depenses
+      FROM parcelles p
+      LEFT JOIN (
+        SELECT id_parcelle,
+          COUNT(*) AS nb_cultures,
+          COUNT(*) FILTER (WHERE statut = 'en_cours') AS nb_cultures_actives,
+          STRING_AGG(nom_culture, ', ' ORDER BY nom_culture) FILTER (WHERE statut = 'en_cours') AS cultures_en_cours
+        FROM cultures GROUP BY id_parcelle
+      ) c ON c.id_parcelle = p.id
+      LEFT JOIN (
+        SELECT id_parcelle, SUM(quantite_kg * COALESCE(prix_vente_unitaire, 0)) AS total_revenus
+        FROM recoltes GROUP BY id_parcelle
+      ) r ON r.id_parcelle = p.id
+      LEFT JOIN (
+        SELECT id_parcelle, SUM(montant) AS total_depenses
+        FROM depenses GROUP BY id_parcelle
+      ) d ON d.id_parcelle = p.id
+      WHERE p.id_utilisateur = $1
       ORDER BY p.created_at DESC`,
       [req.user.id]
     );
