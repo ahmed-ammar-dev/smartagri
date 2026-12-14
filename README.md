@@ -10,16 +10,19 @@ Application web progressive (PWA) pour la gestion numérique des exploitations a
 
 ## 📋 Fonctionnalités
 
-- ✅ **Authentification** (inscription, connexion, JWT)
-- ✅ **Gestion des parcelles** (CRUD, géolocalisation GPS, type de sol)
-- ✅ **Suivi des cultures** (semis, récolte prévue, statut)
-- ✅ **Enregistrement des interventions** (arrosage, taille, traitement...)
-- ✅ **Suivi des récoltes** (quantité, qualité, prix)
-- ✅ **Gestion des dépenses** (intrants, main d'œuvre, matériel)
-- ✅ **Calcul de rentabilité** automatique par parcelle
-- ✅ **Alertes météo** (gel, canicule, pluie via OpenWeatherMap)
-- ✅ **Tableau de bord** avec graphiques (Recharts)
-- ✅ **Mode hors ligne** (PWA avec Service Workers)
+- ✅ **Authentification** (inscription, connexion, JWT, mots de passe hachés avec bcrypt)
+- ✅ **Gestion des parcelles** (CRUD, géolocalisation GPS, type de sol, recherche et filtres)
+- ✅ **Suivi des cultures** (semis, récolte prévue, statut, historique des cultures passées)
+- ✅ **Enregistrement des interventions** (arrosage, taille, labour, traitement phytosanitaire… une icône par type, recherche et filtres)
+- ✅ **Suivi des récoltes** (quantité, date, qualité, prix)
+- ✅ **Gestion des dépenses** (intrants, main d'œuvre, matériel…)
+- ✅ **Calcul de rentabilité** automatique par parcelle (marge nette = revenus − dépenses)
+- ✅ **Alertes météo** automatiques par parcelle (gel, canicule, pluie via OpenWeatherMap, réponses mises en cache 30 min)
+- ✅ **Tableau de bord** avec graphiques (Recharts), alertes en cours et résumé des parcelles
+- ✅ **Export CSV** (rentabilité par parcelle, interventions)
+- ✅ **Mode hors ligne** (PWA, Service Worker Workbox) : consultation et saisie sans réseau, synchronisation automatique au retour de la connexion
+- ✅ **Administration** des comptes (rôles Agriculteur et Administrateur)
+- ✅ **Validation** des formulaires côté client et côté serveur, protection contre les injections SQL et le XSS
 - ✅ **Design responsive** (mobile, tablette, desktop)
 
 ## 🛠️ Technologies
@@ -29,19 +32,22 @@ Application web progressive (PWA) pour la gestion numérique des exploitations a
 | Frontend | React.js + Tailwind CSS (Vite) |
 | Backend | Node.js + Express.js |
 | Base de données | PostgreSQL |
-| Auth | JWT (JSON Web Token) |
+| Auth | JWT (JSON Web Token) + bcrypt |
+| Validation | express-validator (serveur), mêmes règles côté client |
 | API externe | OpenWeatherMap |
 | Graphiques | Recharts |
-| PWA | Service Workers |
+| PWA | Service Workers + Workbox (vite-plugin-pwa) |
+| Tests | Jest + Supertest (backend), Vitest + Testing Library (frontend) |
 | Version Control | Git & GitHub |
 
 ## 🚀 Installation
 
 ### Prérequis
 
-- Node.js 18+
+- Node.js 22.12+ (Vite 8 et Vitest 5 ne fonctionnent pas avec Node 18)
 - PostgreSQL 14+
 - npm
+- Une clé API OpenWeatherMap (gratuite) pour la météo et les alertes
 
 ### 1. Cloner le projet
 
@@ -55,13 +61,13 @@ cd smartagri
 ```bash
 cd backend
 cp .env.example .env
-# Modifier .env avec vos paramètres PostgreSQL et clé API OpenWeatherMap
+# Modifier .env : paramètres PostgreSQL, JWT_SECRET et clé API OpenWeatherMap
 npm install
 ```
 
-Créer la base de données PostgreSQL :
+Créer la base de données PostgreSQL, en UTF8 (accents, emojis des alertes) :
 ```sql
-CREATE DATABASE smartagri;
+CREATE DATABASE smartagri ENCODING 'UTF8' TEMPLATE template0;
 ```
 
 Initialiser les tables :
@@ -69,12 +75,18 @@ Initialiser les tables :
 npm run db:init
 ```
 
+Si `ADMIN_EMAIL` et `ADMIN_PASSWORD` sont définis dans `.env`, `db:init` crée aussi le premier administrateur. Sinon :
+```bash
+npm run admin:create -- admin@exemple.tn MotDePasse "Nom Prénom"
+```
+Si le compte existe déjà, il devient administrateur et garde son mot de passe.
+
 Lancer le serveur :
 ```bash
 npm run dev
 ```
 
-Le backend sera accessible sur `http://localhost:5000`
+Le backend sera accessible sur `http://localhost:5000` (vérification : `GET /api/health`).
 
 ### 3. Frontend
 
@@ -86,7 +98,42 @@ npm run dev
 
 Le frontend sera accessible sur `http://localhost:3000`
 
+Il appelle l'API sur `http://localhost:5000/api`. Pour une autre adresse, définir `VITE_API_URL` dans `frontend/.env` (par exemple `VITE_API_URL=https://api.mon-domaine.tn/api`). Le backend accepte par défaut les origines `localhost:3000`, `5173` et `4173` ; en déploiement, lister les origines autorisées dans `CORS_ORIGINS` (`backend/.env`).
+
+### 4. Mode hors ligne (PWA)
+
+Le Service Worker (`frontend/src/sw.js`, Workbox) est actif dès `npm run dev`. Pour tester comme en production :
+
+```bash
+cd frontend
+npm run build
+npm run preview   # http://localhost:4173
+```
+
+- Après la connexion, les données de l'utilisateur sont préchargées : parcelles, tableau de bord, météo. Elles restent consultables sans réseau.
+- Une saisie faite hors ligne (parcelle, culture, intervention, récolte, dépense) est mise en file d'attente ; un badge l'indique jusqu'à la synchronisation.
+- Au retour du réseau, la file est envoyée automatiquement. Le bouton « Synchroniser » de l'en-tête permet aussi de l'envoyer tout de suite.
+- Les données en cache sont effacées à la déconnexion.
+
+### 5. Tests
+
+Backend (Jest + Supertest), avec un serveur PostgreSQL :
+```bash
+cd backend
+npm test
+```
+La base `DB_NAME_TEST` (`smartagri_test` par défaut) est créée automatiquement et vidée à chaque test : son nom doit se terminer par `_test`.
+
+Frontend (Vitest) :
+```bash
+cd frontend
+npm test
+npm run lint
+```
+
 ## 📡 API Endpoints
+
+Toutes les routes, sauf `register`, `login` et `health`, demandent l'en-tête `Authorization: Bearer <token>`. Chaque utilisateur n'accède qu'à ses propres données.
 
 ### Auth
 - `POST /api/auth/register` — Inscription
@@ -112,7 +159,9 @@ Le frontend sera accessible sur `http://localhost:3000`
 ### Météo
 - `GET /api/meteo/:parcelleId/current` — Météo actuelle
 - `GET /api/meteo/:parcelleId/forecast` — Prévisions 5 jours
+- `GET /api/meteo/:parcelleId/alerts` — Alertes de la parcelle (gel, canicule, pluie)
 - `GET /api/meteo/alerts/all` — Alertes toutes parcelles
+- `GET /api/meteo/alerts/history` — Historique des alertes
 
 ### Dashboard
 - `GET /api/dashboard/stats`
@@ -121,6 +170,19 @@ Le frontend sera accessible sur `http://localhost:3000`
 - `GET /api/dashboard/rentabilite-parcelles`
 - `GET /api/dashboard/recent-activity`
 
+### Export
+- `GET /api/export/rentabilite-csv` — Rentabilité par parcelle (CSV)
+- `GET /api/export/interventions-csv` — Interventions (CSV)
+
+### Administration (rôle administrateur)
+- `GET /api/admin/users` — Liste des utilisateurs
+- `PUT /api/admin/users/:id/role` — Changer le rôle
+- `DELETE /api/admin/users/:id` — Supprimer un utilisateur
+- `GET /api/admin/stats` — Statistiques globales
+
+### Santé
+- `GET /api/health` — État du serveur
+
 ## 📐 Architecture
 
 ```
@@ -128,28 +190,31 @@ smartagri/
 ├── backend/
 │   ├── src/
 │   │   ├── config/database.js
-│   │   ├── middleware/auth.js
+│   │   ├── constants.js              # types d'intervention, catégories, qualités, rôles
+│   │   ├── middleware/               # auth.js (JWT, rôles), sanitize.js (XSS), validate.js
+│   │   ├── validators/index.js       # règles express-validator
 │   │   ├── controllers/
 │   │   │   ├── authController.js
 │   │   │   ├── parcelleController.js
 │   │   │   ├── parcelleDataController.js
 │   │   │   ├── meteoController.js
-│   │   │   └── dashboardController.js
-│   │   ├── routes/
-│   │   │   ├── auth.js
-│   │   │   ├── parcelles.js
-│   │   │   ├── meteo.js
-│   │   │   └── dashboard.js
-│   │   ├── database/init.js
+│   │   │   ├── dashboardController.js
+│   │   │   ├── exportController.js
+│   │   │   └── adminController.js
+│   │   ├── routes/                   # auth, parcelles, meteo, dashboard, export, admin
+│   │   ├── services/weatherService.js  # OpenWeatherMap + cache
+│   │   ├── utils/                    # csv.js, meteoAlerts.js
+│   │   ├── database/                 # init.js, admin.js, createAdmin.js
 │   │   └── server.js
-│   ├── .env
+│   ├── tests/                        # Jest + Supertest
+│   ├── .env.example
 │   └── package.json
 ├── frontend/
-│   ├── public/
-│   │   ├── manifest.json
-│   │   └── sw.js
+│   ├── public/                       # manifest.json, logo.svg, icônes PWA
 │   ├── src/
-│   │   ├── components/layout/Layout.jsx
+│   │   ├── sw.js                     # Service Worker Workbox (cache, file d'attente hors ligne)
+│   │   ├── components/               # Layout, InterventionIcon, WeatherAlert, PwaPrompt…
+│   │   ├── constants/                # listes métier, types d'alertes météo
 │   │   ├── context/AuthContext.jsx
 │   │   ├── pages/
 │   │   │   ├── LandingPage.jsx
@@ -159,11 +224,12 @@ smartagri/
 │   │   │   ├── Parcelles.jsx
 │   │   │   ├── ParcelleDetail.jsx
 │   │   │   ├── Finances.jsx
-│   │   │   └── Profile.jsx
-│   │   ├── services/api.js
+│   │   │   ├── Profile.jsx
+│   │   │   └── AdminDashboard.jsx
+│   │   ├── services/                 # api.js, offlineSync.js
+│   │   ├── utils/                    # format.js, validation.js
 │   │   ├── App.jsx
 │   │   └── main.jsx
-│   ├── tailwind.config.js
 │   ├── vite.config.js
 │   └── package.json
 └── README.md
