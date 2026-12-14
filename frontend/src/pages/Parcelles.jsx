@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect, useCallback } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   LuPlus,
   LuSearch,
@@ -10,82 +10,165 @@ import {
   LuArrowRight,
   LuMap,
   LuX,
+  LuLocateFixed,
+  LuClock,
 } from 'react-icons/lu';
-import { parcelleService } from '../services/api';
+import {
+  parcelleService,
+  notifySaved,
+  errorMessage,
+  fieldErrors,
+  isTemporaryId,
+} from '../services/api';
+import { DATA_CHANGED } from '../services/offlineSync';
+import { TYPES_SOL } from '../constants/agri';
+import { validateParcelle, firstError, MAX_DECIMAL } from '../utils/validation';
+import { formatNombre } from '../utils/format';
+import FieldError from '../components/FieldError';
+import PageLoader from '../components/PageLoader';
 import toast from 'react-hot-toast';
+
+const EMPTY_FORM = {
+  nom: '',
+  surface_ha: '',
+  latitude: '',
+  longitude: '',
+  type_sol: '',
+  description: '',
+};
+
+const inputClass = (error) =>
+  `w-full px-3.5 py-2.5 rounded-lg border ${
+    error ? 'border-red-400 focus:ring-red-200' : 'border-slate-300 focus:border-[#166534] focus:ring-[#166534]/15'
+  } focus:ring-2 outline-none text-sm`;
+
+const normalize = (text) =>
+  String(text || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '');
 
 export default function Parcelles() {
   const [parcelles, setParcelles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [search, setSearch] = useState('');
   const [filterSol, setFilterSol] = useState('');
-  const [form, setForm] = useState({
-    nom: '',
-    surface_ha: '',
-    latitude: '',
-    longitude: '',
-    type_sol: '',
-    description: '',
-  });
+  const [filterCultures, setFilterCultures] = useState('');
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [formErrors, setFormErrors] = useState({});
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const typesSol = ['Argileux', 'Sableux', 'Limoneux', 'Calcaire', 'Humifère'];
-
-  useEffect(() => {
-    loadParcelles();
-  }, []);
-
-  const loadParcelles = async () => {
+  const loadParcelles = useCallback(async () => {
     try {
       const res = await parcelleService.getAll();
       setParcelles(res.data);
-    } catch {
-      toast.error('Erreur lors du chargement des parcelles');
+    } catch (error) {
+      toast.error(errorMessage(error, 'Erreur lors du chargement des parcelles'));
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    loadParcelles();
+    window.addEventListener(DATA_CHANGED, loadParcelles);
+    return () => window.removeEventListener(DATA_CHANGED, loadParcelles);
+  }, [loadParcelles]);
+
+  const openCreate = useCallback(() => {
+    setForm(EMPTY_FORM);
+    setFormErrors({});
+    setEditingId(null);
+    setShowForm(true);
+  }, []);
+
+  // Bouton « Nouvelle Parcelle » de l'en-tête ou du tableau de bord : /parcelles?nouvelle=1
+  useEffect(() => {
+    if (searchParams.get('nouvelle')) {
+      openCreate();
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams, openCreate]);
 
   const resetForm = () => {
-    setForm({
-      nom: '',
-      surface_ha: '',
-      latitude: '',
-      longitude: '',
-      type_sol: '',
-      description: '',
-    });
+    setForm(EMPTY_FORM);
+    setFormErrors({});
     setEditingId(null);
     setShowForm(false);
   };
 
+  const updateField = (field, value) => {
+    setForm((current) => ({ ...current, [field]: value }));
+    if (formErrors[field]) setFormErrors((current) => ({ ...current, [field]: undefined }));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const errors = validateParcelle(form);
+    setFormErrors(errors);
+    if (firstError(errors)) {
+      toast.error(firstError(errors));
+      return;
+    }
+    setSaving(true);
     try {
-      if (editingId) {
-        await parcelleService.update(editingId, form);
-        toast.success('Parcelle mise à jour !');
-      } else {
-        await parcelleService.create(form);
-        toast.success('Parcelle créée !');
-      }
+      const res = editingId
+        ? await parcelleService.update(editingId, form)
+        : await parcelleService.create(form);
+      notifySaved(res, editingId ? 'Parcelle mise à jour !' : 'Parcelle créée !');
       resetForm();
       loadParcelles();
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Erreur');
+      setFormErrors(fieldErrors(error));
+      toast.error(errorMessage(error));
+    } finally {
+      setSaving(false);
     }
+  };
+
+  const fillMyPosition = () => {
+    if (!navigator.geolocation) {
+      toast.error("La géolocalisation n'est pas disponible sur cet appareil.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setForm((current) => ({
+          ...current,
+          latitude: position.coords.latitude.toFixed(6),
+          longitude: position.coords.longitude.toFixed(6),
+        }));
+        setFormErrors((current) => ({ ...current, latitude: undefined, longitude: undefined }));
+        setLocating(false);
+        toast.success('Position GPS renseignée.');
+      },
+      (error) => {
+        setLocating(false);
+        toast.error(
+          error.code === 1
+            ? "Autorisez l'accès à votre position pour utiliser cette fonction."
+            : 'Position introuvable : saisissez les coordonnées manuellement.'
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
   };
 
   const handleEdit = (p) => {
     setForm({
       nom: p.nom,
       surface_ha: p.surface_ha,
-      latitude: p.latitude || '',
-      longitude: p.longitude || '',
+      latitude: p.latitude ?? '',
+      longitude: p.longitude ?? '',
       type_sol: p.type_sol || '',
       description: p.description || '',
     });
+    setFormErrors({});
     setEditingId(p.id);
     setShowForm(true);
   };
@@ -93,29 +176,30 @@ export default function Parcelles() {
   const handleDelete = async (id) => {
     if (!window.confirm('Supprimer cette parcelle et toutes ses données ?')) return;
     try {
-      await parcelleService.delete(id);
-      toast.success('Parcelle supprimée');
+      const res = await parcelleService.delete(id);
+      notifySaved(res, 'Parcelle supprimée');
       loadParcelles();
-    } catch {
-      toast.error('Erreur de suppression');
+    } catch (error) {
+      toast.error(errorMessage(error, 'Erreur de suppression'));
     }
   };
 
+  const query = normalize(search.trim());
   const filtered = parcelles.filter((p) => {
-    const matchSearch = p.nom.toLowerCase().includes(search.toLowerCase());
+    const matchSearch =
+      !query ||
+      [p.nom, p.description, p.cultures_en_cours, p.type_sol].some((value) => normalize(value).includes(query));
     const matchSol = !filterSol || p.type_sol === filterSol;
-    return matchSearch && matchSol;
+    const actives = Number(p.nb_cultures_actives || 0);
+    const matchCultures =
+      !filterCultures || (filterCultures === 'avec' ? actives > 0 : actives === 0);
+    return matchSearch && matchSol && matchCultures;
   });
 
   const totalSurface = parcelles.reduce((acc, p) => acc + parseFloat(p.surface_ha || 0), 0);
+  const filtersActive = Boolean(query || filterSol || filterCultures);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-10 w-10 border-2 border-slate-200 border-t-[#166534]" />
-      </div>
-    );
-  }
+  if (loading) return <PageLoader />;
 
   return (
     <div className="space-y-6">
@@ -127,14 +211,11 @@ export default function Parcelles() {
           </h1>
           <p className="text-sm text-slate-500 mt-0.5 tabular-nums">
             {parcelles.length} parcelle{parcelles.length > 1 ? 's' : ''} •{' '}
-            {totalSurface.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} ha au total
+            {formatNombre(totalSurface)} ha au total
           </p>
         </div>
         <button
-          onClick={() => {
-            resetForm();
-            setShowForm(true);
-          }}
+          onClick={openCreate}
           className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#166534] hover:bg-[#15803D] text-white text-sm font-semibold rounded-lg shadow-xs transition-all w-fit"
         >
           <LuPlus className="w-4 h-4" />
@@ -142,31 +223,48 @@ export default function Parcelles() {
         </button>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white rounded-xl border border-slate-200/80 p-3 flex flex-col sm:flex-row gap-3 shadow-xs">
+      {/* Filtres et recherche */}
+      <div className="bg-white rounded-xl border border-slate-200/80 p-3 flex flex-col md:flex-row gap-3 shadow-xs">
         <div className="relative flex-1">
           <LuSearch className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
-            type="text"
-            placeholder="Rechercher une parcelle par nom..."
+            type="search"
+            placeholder="Rechercher par nom, culture, description..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label="Rechercher une parcelle"
             className="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 bg-[#F7F8F5]/60 focus:bg-white focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15 outline-none text-sm transition-all"
           />
         </div>
         <select
           value={filterSol}
           onChange={(e) => setFilterSol(e.target.value)}
+          aria-label="Filtrer par type de sol"
           className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white focus:border-[#166534] outline-none text-sm text-slate-700 font-medium"
         >
           <option value="">Tous les types de sol</option>
-          {typesSol.map((t) => (
+          {TYPES_SOL.map((t) => (
             <option key={t} value={t}>
               {t}
             </option>
           ))}
         </select>
+        <select
+          value={filterCultures}
+          onChange={(e) => setFilterCultures(e.target.value)}
+          aria-label="Filtrer par cultures"
+          className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white focus:border-[#166534] outline-none text-sm text-slate-700 font-medium"
+        >
+          <option value="">Toutes les parcelles</option>
+          <option value="avec">Avec culture en cours</option>
+          <option value="sans">Sans culture en cours</option>
+        </select>
       </div>
+      {filtersActive && (
+        <p className="text-xs text-slate-500 -mt-3">
+          {filtered.length} résultat{filtered.length > 1 ? 's' : ''} sur {parcelles.length}
+        </p>
+      )}
 
       {/* Form Modal */}
       {showForm && (
@@ -175,106 +273,152 @@ export default function Parcelles() {
           onClick={() => resetForm()}
         >
           <div
-            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg p-6"
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="parcelle-form-title"
           >
             <div className="flex items-center justify-between mb-5">
-              <h2 className="font-display text-lg font-bold text-slate-900">
+              <h2 id="parcelle-form-title" className="font-display text-lg font-bold text-slate-900">
                 {editingId ? 'Modifier la parcelle' : 'Nouvelle parcelle'}
               </h2>
               <button
                 type="button"
                 onClick={resetForm}
                 className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                aria-label="Fermer"
               >
                 <LuX className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Nom *</label>
+                <label htmlFor="parcelle-nom" className="block text-sm font-medium text-slate-700 mb-1">
+                  Nom *
+                </label>
                 <input
+                  id="parcelle-nom"
                   type="text"
                   value={form.nom}
-                  onChange={(e) => setForm({ ...form, nom: e.target.value })}
+                  onChange={(e) => updateField('nom', e.target.value)}
                   required
+                  maxLength={100}
                   placeholder="Ex: Oliveraie Nord"
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15 outline-none text-sm"
+                  className={inputClass(formErrors.nom)}
                 />
+                <FieldError message={formErrors.nom} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                  <label htmlFor="parcelle-surface" className="block text-sm font-medium text-slate-700 mb-1">
                     Surface (ha) *
                   </label>
                   <input
+                    id="parcelle-surface"
                     type="number"
                     step="0.01"
+                    min="0.01"
+                    max={MAX_DECIMAL}
                     value={form.surface_ha}
-                    onChange={(e) => setForm({ ...form, surface_ha: e.target.value })}
+                    onChange={(e) => updateField('surface_ha', e.target.value)}
                     required
                     placeholder="3.5"
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15 outline-none text-sm"
+                    className={inputClass(formErrors.surface_ha)}
                   />
+                  <FieldError message={formErrors.surface_ha} />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                  <label htmlFor="parcelle-sol" className="block text-sm font-medium text-slate-700 mb-1">
                     Type de sol
                   </label>
                   <select
+                    id="parcelle-sol"
                     value={form.type_sol}
-                    onChange={(e) => setForm({ ...form, type_sol: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:border-[#166534] outline-none text-sm bg-white"
+                    onChange={(e) => updateField('type_sol', e.target.value)}
+                    className={`${inputClass(formErrors.type_sol)} bg-white`}
                   >
                     <option value="">Sélectionner</option>
-                    {typesSol.map((t) => (
+                    {TYPES_SOL.map((t) => (
                       <option key={t} value={t}>
                         {t}
                       </option>
                     ))}
                   </select>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Latitude</label>
-                  <input
-                    type="number"
-                    step="0.0000001"
-                    value={form.latitude}
-                    onChange={(e) => setForm({ ...form, latitude: e.target.value })}
-                    placeholder="34.7406"
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15 outline-none text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Longitude</label>
-                  <input
-                    type="number"
-                    step="0.0000001"
-                    value={form.longitude}
-                    onChange={(e) => setForm({ ...form, longitude: e.target.value })}
-                    placeholder="10.7600"
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15 outline-none text-sm"
-                  />
+                  <FieldError message={formErrors.type_sol} />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Description</label>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-medium text-slate-700">Coordonnées GPS</span>
+                  <button
+                    type="button"
+                    onClick={fillMyPosition}
+                    disabled={locating}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#166534] hover:underline disabled:opacity-50"
+                  >
+                    <LuLocateFixed className="w-3.5 h-3.5" />
+                    {locating ? 'Localisation…' : 'Utiliser ma position'}
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="parcelle-lat" className="sr-only">Latitude</label>
+                    <input
+                      id="parcelle-lat"
+                      type="number"
+                      step="any"
+                      min="-90"
+                      max="90"
+                      value={form.latitude}
+                      onChange={(e) => updateField('latitude', e.target.value)}
+                      placeholder="Latitude (ex. 34.7406)"
+                      className={inputClass(formErrors.latitude)}
+                    />
+                    <FieldError message={formErrors.latitude} />
+                  </div>
+                  <div>
+                    <label htmlFor="parcelle-lon" className="sr-only">Longitude</label>
+                    <input
+                      id="parcelle-lon"
+                      type="number"
+                      step="any"
+                      min="-180"
+                      max="180"
+                      value={form.longitude}
+                      onChange={(e) => updateField('longitude', e.target.value)}
+                      placeholder="Longitude (ex. 10.7600)"
+                      className={inputClass(formErrors.longitude)}
+                    />
+                    <FieldError message={formErrors.longitude} />
+                  </div>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Nécessaires pour la météo et les alertes de gel, canicule et pluie.
+                </p>
+              </div>
+              <div>
+                <label htmlFor="parcelle-description" className="block text-sm font-medium text-slate-700 mb-1">
+                  Description
+                </label>
                 <textarea
+                  id="parcelle-description"
                   value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  onChange={(e) => updateField('description', e.target.value)}
                   rows={2}
+                  maxLength={1000}
                   placeholder="Notes sur la parcelle..."
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15 outline-none text-sm resize-none"
+                  className={`${inputClass(formErrors.description)} resize-none`}
                 />
+                <FieldError message={formErrors.description} />
               </div>
               <div className="flex gap-3 pt-2">
                 <button
                   type="submit"
-                  className="flex-1 py-2.5 bg-[#166534] hover:bg-[#15803D] text-white font-semibold rounded-lg transition-all text-sm"
+                  disabled={saving}
+                  className="flex-1 py-2.5 bg-[#166534] hover:bg-[#15803D] disabled:opacity-60 text-white font-semibold rounded-lg transition-all text-sm"
                 >
-                  {editingId ? 'Enregistrer' : 'Créer la parcelle'}
+                  {saving ? 'Enregistrement…' : editingId ? 'Enregistrer' : 'Créer la parcelle'}
                 </button>
                 <button
                   type="button"
@@ -309,28 +453,32 @@ export default function Parcelles() {
           {filtered.map((p) => {
             const rentabilite =
               parseFloat(p.total_revenus || 0) - parseFloat(p.total_depenses || 0);
-            return (
-              <div
-                key={p.id}
-                className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:shadow-md hover:border-[#166534]/30 transition-all duration-200 flex flex-col justify-between overflow-hidden"
-              >
-                <Link to={`/parcelles/${p.id}`} className="block p-5 flex-1">
-                  <div className="flex items-start justify-between gap-3 mb-3">
-                    <div className="min-w-0">
-                      <h3 className="font-display text-base font-bold text-slate-900 truncate">
-                        {p.nom}
-                      </h3>
-                      <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                        <span className="text-xs font-semibold text-slate-700 tabular-nums">
-                          {p.surface_ha} ha
+            const temporary = isTemporaryId(p.id);
+            const actives = Number(p.nb_cultures_actives || 0);
+            const header = (
+              <>
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <div className="min-w-0">
+                    <h3 className="font-display text-base font-bold text-slate-900 truncate">
+                      {p.nom}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                      <span className="text-xs font-semibold text-slate-700 tabular-nums">
+                        {formatNombre(p.surface_ha)} ha
+                      </span>
+                      {p.type_sol && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#F7F8F5] border border-slate-200 text-slate-600 text-[11px] font-medium">
+                          {p.type_sol}
                         </span>
-                        {p.type_sol && (
-                          <span className="px-2 py-0.5 rounded-full bg-[#F7F8F5] border border-slate-200 text-slate-600 text-[11px] font-medium">
-                            {p.type_sol}
-                          </span>
-                        )}
-                      </div>
+                      )}
+                      {p._pending && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-semibold">
+                          <LuClock className="w-3 h-3" /> En attente de synchronisation
+                        </span>
+                      )}
                     </div>
+                  </div>
+                  {!temporary && (
                     <span
                       className={`text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 tabular-nums ${
                         rentabilite >= 0
@@ -339,49 +487,75 @@ export default function Parcelles() {
                       }`}
                     >
                       {rentabilite >= 0 ? '+' : ''}
-                      {rentabilite.toLocaleString('fr-FR')} TND
+                      {formatNombre(rentabilite)} TND
                     </span>
-                  </div>
-
-                  {p.description && (
-                    <p className="text-xs text-slate-500 line-clamp-2 mb-3">{p.description}</p>
                   )}
+                </div>
 
-                  <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs text-slate-500">
-                    <div className="flex items-center gap-3">
-                      <span className="inline-flex items-center gap-1">
-                        <LuSprout className="w-3.5 h-3.5 text-[#059669]" />
-                        {p.nb_cultures || 0} culture{(p.nb_cultures || 0) > 1 ? 's' : ''}
+                {p.description && (
+                  <p className="text-xs text-slate-500 line-clamp-2 mb-3">{p.description}</p>
+                )}
+
+                <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs text-slate-500 gap-2">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="inline-flex items-center gap-1 min-w-0" title={p.cultures_en_cours || undefined}>
+                      <LuSprout className="w-3.5 h-3.5 text-[#059669] shrink-0" />
+                      <span className="truncate">
+                        {actives > 0
+                          ? `${actives} en cours${p.cultures_en_cours ? ` : ${p.cultures_en_cours}` : ''}`
+                          : 'Aucune culture en cours'}
                       </span>
-                      {p.latitude && (
-                        <span className="inline-flex items-center gap-1 text-slate-500">
-                          <LuMapPin className="w-3.5 h-3.5 text-[#166534]" />
-                          GPS
-                        </span>
-                      )}
-                    </div>
-                    <span className="inline-flex items-center gap-1 font-semibold text-[#166534]">
+                    </span>
+                    {p.latitude != null && p.latitude !== '' && (
+                      <span className="inline-flex items-center gap-1 text-slate-500 shrink-0">
+                        <LuMapPin className="w-3.5 h-3.5 text-[#166534]" />
+                        GPS
+                      </span>
+                    )}
+                  </div>
+                  {!temporary && (
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#166534] shrink-0">
                       Détails <LuArrowRight className="w-3.5 h-3.5" />
                     </span>
-                  </div>
-                </Link>
-
-                <div className="flex border-t border-slate-100 bg-[#FAFAF8]">
-                  <button
-                    onClick={() => handleEdit(p)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-                  >
-                    <LuPencil className="w-3.5 h-3.5" />
-                    <span>Modifier</span>
-                  </button>
-                  <button
-                    onClick={() => handleDelete(p.id)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors border-l border-slate-100"
-                  >
-                    <LuTrash2 className="w-3.5 h-3.5" />
-                    <span>Supprimer</span>
-                  </button>
+                  )}
                 </div>
+              </>
+            );
+            return (
+              <div
+                key={p.id}
+                className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:shadow-md hover:border-[#166534]/30 transition-all duration-200 flex flex-col justify-between overflow-hidden"
+              >
+                {temporary ? (
+                  <div className="block p-5 flex-1">{header}</div>
+                ) : (
+                  <Link to={`/parcelles/${p.id}`} className="block p-5 flex-1">
+                    {header}
+                  </Link>
+                )}
+
+                {temporary ? (
+                  <p className="border-t border-slate-100 bg-[#FAFAF8] px-4 py-2.5 text-[11px] text-slate-500">
+                    Disponible après synchronisation (retour du réseau).
+                  </p>
+                ) : (
+                  <div className="flex border-t border-slate-100 bg-[#FAFAF8]">
+                    <button
+                      onClick={() => handleEdit(p)}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                    >
+                      <LuPencil className="w-3.5 h-3.5" />
+                      <span>Modifier</span>
+                    </button>
+                    <button
+                      onClick={() => handleDelete(p.id)}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors border-l border-slate-100"
+                    >
+                      <LuTrash2 className="w-3.5 h-3.5" />
+                      <span>Supprimer</span>
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })}

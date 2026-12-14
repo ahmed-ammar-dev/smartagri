@@ -1,47 +1,73 @@
 import { createContext, useContext, useState, useEffect } from 'react';
-import { authService } from '../services/api';
+import toast from 'react-hot-toast';
+import { authService, SESSION_EXPIRED } from '../services/api';
+import { clearOfflineData } from '../services/offlineSync';
+
+const TOKEN_KEY = 'smartagri_token';
+const USER_KEY = 'smartagri_user';
 
 const AuthContext = createContext(null);
 
-export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+function readStoredUser() {
+  try {
+    const token = localStorage.getItem(TOKEN_KEY);
+    const savedUser = localStorage.getItem(USER_KEY);
+    return token && savedUser ? JSON.parse(savedUser) : null;
+  } catch {
+    return null;
+  }
+}
 
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(readStoredUser);
+
+  // Jeton refusé par le serveur (expiré, compte supprimé) : retour à la connexion
+  // sans recharger la page.
   useEffect(() => {
-    const token = localStorage.getItem('smartagri_token');
-    const savedUser = localStorage.getItem('smartagri_user');
-    if (token && savedUser) {
-      setUser(JSON.parse(savedUser));
-    }
-    setLoading(false);
+    const onSessionExpired = () => {
+      clearOfflineData();
+      setUser(null);
+      toast.error('Session expirée : veuillez vous reconnecter.', { id: 'session-expired' });
+    };
+    window.addEventListener(SESSION_EXPIRED, onSessionExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED, onSessionExpired);
   }, []);
+
+  const saveSession = async ({ user: account, token }) => {
+    // Nouvelle session : on repart d'un cache hors ligne vide.
+    await clearOfflineData();
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(USER_KEY, JSON.stringify(account));
+    setUser(account);
+    return account;
+  };
 
   const login = async (email, mot_de_passe) => {
     const response = await authService.login({ email, mot_de_passe });
-    const { user, token } = response.data;
-    localStorage.setItem('smartagri_token', token);
-    localStorage.setItem('smartagri_user', JSON.stringify(user));
-    setUser(user);
-    return user;
+    return saveSession(response.data);
   };
 
   const register = async (nom, email, mot_de_passe) => {
     const response = await authService.register({ nom, email, mot_de_passe });
-    const { user, token } = response.data;
-    localStorage.setItem('smartagri_token', token);
-    localStorage.setItem('smartagri_user', JSON.stringify(user));
-    setUser(user);
-    return user;
+    return saveSession(response.data);
+  };
+
+  // Met à jour le profil affiché (menu, en-tête) après une modification.
+  const updateUser = (changes) => {
+    const next = { ...user, ...changes };
+    localStorage.setItem(USER_KEY, JSON.stringify(next));
+    setUser(next);
   };
 
   const logout = () => {
-    localStorage.removeItem('smartagri_token');
-    localStorage.removeItem('smartagri_user');
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    clearOfflineData();
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, loading }}>
+    <AuthContext.Provider value={{ user, login, register, logout, updateUser, loading: false }}>
       {children}
     </AuthContext.Provider>
   );

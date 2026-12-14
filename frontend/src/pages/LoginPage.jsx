@@ -3,23 +3,35 @@ import { Link, useNavigate } from 'react-router-dom';
 import { LuSprout, LuMail, LuLock, LuArrowRight, LuMap, LuChartColumn, LuCloudSun, LuWallet } from 'react-icons/lu';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
+import { validateLogin, firstError } from '../utils/validation';
+import { errorMessage } from '../services/api';
+import FieldError from '../components/FieldError';
+
+const fieldClass = (error) =>
+  `w-full pl-10 pr-4 py-2.5 rounded-lg border ${
+    error ? 'border-red-400 focus:ring-red-200' : 'border-slate-300 focus:border-[#166534] focus:ring-[#166534]/15'
+  } bg-white text-slate-900 placeholder:text-slate-400 focus:ring-2 outline-none transition-all text-sm`;
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState({});
   const { login } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const validation = validateLogin({ email, mot_de_passe: password });
+    setErrors(validation);
+    if (firstError(validation)) return;
     setLoading(true);
     try {
       await login(email, password);
       toast.success('Connexion réussie !');
       navigate('/dashboard');
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Erreur de connexion');
+      toast.error(errorMessage(error, 'Erreur de connexion'));
     } finally {
       setLoading(false);
     }
@@ -89,7 +101,7 @@ export default function LoginPage() {
             Entrez vos identifiants pour accéder à votre carnet numérique
           </p>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} noValidate className="space-y-5">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">Email</label>
               <div className="relative">
@@ -100,9 +112,11 @@ export default function LoginPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="votre@email.com"
                   required
-                  className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15 outline-none transition-all text-sm"
+                  autoComplete="email"
+                  className={fieldClass(errors.email)}
                 />
               </div>
+              <FieldError message={errors.email} />
             </div>
 
             <div>
@@ -115,9 +129,11 @@ export default function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   required
-                  className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15 outline-none transition-all text-sm"
+                  autoComplete="current-password"
+                  className={fieldClass(errors.mot_de_passe)}
                 />
               </div>
+              <FieldError message={errors.mot_de_passe} />
             </div>
 
             <button

@@ -4,16 +4,8 @@ import './index.css'
 import App from './App.jsx'
 import { initOfflineSync } from './services/offlineSync'
 
-// Register Service Worker for PWA
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js')
-      .then((reg) => console.log('SmartAgri SW registered:', reg.scope))
-      .catch((err) => console.log('SW registration failed:', err));
-  });
-}
-
-// Initialize offline sync
+// Le Service Worker (Workbox) est enregistré par <PwaPrompt /> ; ce module
+// relaie ses messages : saisies en attente, synchronisation à la reconnexion.
 initOfflineSync();
 
 createRoot(document.getElementById('root')).render(

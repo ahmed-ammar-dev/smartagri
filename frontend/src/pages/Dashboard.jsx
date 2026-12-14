@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BarChart,
@@ -17,74 +17,92 @@ import {
   LuSprout,
   LuPackage,
   LuWallet,
-  LuTriangleAlert,
-  LuX,
   LuArrowRight,
-  LuWrench,
   LuPlus,
   LuTrendingUp,
+  LuBell,
+  LuChevronDown,
+  LuChevronUp,
+  LuMapPin,
 } from 'react-icons/lu';
-import { dashboardService, meteoService } from '../services/api';
+import { dashboardService, meteoService, parcelleService, errorMessage } from '../services/api';
+import { DATA_CHANGED } from '../services/offlineSync';
+import { alertKey } from '../constants/meteo';
+import { formatDate, formatMois, formatNombre } from '../utils/format';
+import InterventionIcon from '../components/InterventionIcon';
+import WeatherAlert from '../components/WeatherAlert';
+import PageLoader from '../components/PageLoader';
 import toast from 'react-hot-toast';
 
 const COLORS = ['#15803D', '#10B981', '#F59E0B', '#EA580C', '#0284C7', '#64748B'];
+const ALERTS_PREVIEW = 3;
+const PARCELLES_PREVIEW = 5;
 
 export default function Dashboard() {
   const [stats, setStats] = useState(null);
   const [recoltesEvolution, setRecoltesEvolution] = useState([]);
   const [depensesRepartition, setDepensesRepartition] = useState([]);
   const [recentActivity, setRecentActivity] = useState([]);
+  const [parcelles, setParcelles] = useState([]);
   const [alerts, setAlerts] = useState([]);
+  const [alertsInfo, setAlertsInfo] = useState(null);
   const [dismissedAlerts, setDismissedAlerts] = useState([]);
+  const [showAllAlerts, setShowAllAlerts] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  const loadDashboard = useCallback(async () => {
+    const [statsRes, evolutionRes, repartitionRes, activityRes, parcellesRes] = await Promise.allSettled([
+      dashboardService.getStats(),
+      dashboardService.getRecoltesEvolution(),
+      dashboardService.getDepensesRepartition(),
+      dashboardService.getRecentActivity(),
+      parcelleService.getAll(),
+    ]);
+    if (statsRes.status === 'fulfilled') setStats(statsRes.value.data);
+    else toast.error(errorMessage(statsRes.reason, 'Erreur lors du chargement du tableau de bord'), { id: 'dashboard' });
+    if (evolutionRes.status === 'fulfilled') {
+      setRecoltesEvolution(evolutionRes.value.data.map((row) => ({ ...row, mois: formatMois(row.mois) })));
+    }
+    if (repartitionRes.status === 'fulfilled') setDepensesRepartition(repartitionRes.value.data);
+    if (activityRes.status === 'fulfilled') setRecentActivity(activityRes.value.data);
+    if (parcellesRes.status === 'fulfilled') setParcelles(parcellesRes.value.data);
+    setLoading(false);
+
+    // Alertes météo automatiques (gel, canicule, pluie) sur les parcelles géolocalisées.
+    try {
+      const alertsRes = await meteoService.getAlerts();
+      setAlerts(alertsRes.data.alerts || []);
+      setAlertsInfo(alertsRes.data.message || null);
+    } catch (error) {
+      setAlertsInfo(
+        error.response?.status === 503
+          ? error.response.data?.message || 'Alertes météo indisponibles : clé OpenWeatherMap non configurée.'
+          : null
+      );
+    }
+  }, []);
 
   useEffect(() => {
     loadDashboard();
-  }, []);
+    window.addEventListener(DATA_CHANGED, loadDashboard);
+    return () => window.removeEventListener(DATA_CHANGED, loadDashboard);
+  }, [loadDashboard]);
 
-  const loadDashboard = async () => {
-    try {
-      const [statsRes, evolutionRes, repartitionRes, activityRes] = await Promise.allSettled([
-        dashboardService.getStats(),
-        dashboardService.getRecoltesEvolution(),
-        dashboardService.getDepensesRepartition(),
-        dashboardService.getRecentActivity(),
-      ]);
-      if (statsRes.status === 'fulfilled') setStats(statsRes.value.data);
-      if (evolutionRes.status === 'fulfilled') setRecoltesEvolution(evolutionRes.value.data);
-      if (repartitionRes.status === 'fulfilled') setDepensesRepartition(repartitionRes.value.data);
-      if (activityRes.status === 'fulfilled') setRecentActivity(activityRes.value.data);
+  if (loading) return <PageLoader />;
 
-      try {
-        const alertsRes = await meteoService.getAlerts();
-        setAlerts(alertsRes.data.alerts || []);
-      } catch {
-        /* Weather API key may not be configured */
-      }
-    } catch {
-      toast.error('Erreur lors du chargement du tableau de bord');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-10 w-10 border-2 border-slate-200 border-t-[#166534]" />
-      </div>
-    );
-  }
-
-  const visibleAlerts = alerts
-    .map((a, i) => ({ ...a, _idx: i }))
-    .filter((a) => !dismissedAlerts.includes(a._idx))
-    .slice(0, 3);
+  const activeAlerts = alerts.filter((a) => !dismissedAlerts.includes(alertKey(a)));
+  const visibleAlerts = showAllAlerts ? activeAlerts : activeAlerts.slice(0, ALERTS_PREVIEW);
+  const dangerCount = activeAlerts.filter((a) => a.severity === 'danger').length;
 
   const totalDepensesChart = depensesRepartition.reduce(
     (acc, item) => acc + parseFloat(item.total || 0),
     0
   );
+
+  const parcellesResume = [...parcelles]
+    .filter((p) => !String(p.id).startsWith('tmp-'))
+    .sort((a, b) => Number(b.nb_cultures_actives || 0) - Number(a.nb_cultures_actives || 0))
+    .slice(0, PARCELLES_PREVIEW);
 
   const statCards = [
     {
@@ -116,7 +134,7 @@ export default function Dashboard() {
     },
     {
       label: 'Rentabilité Globale',
-      value: `${(stats?.rentabilite_globale || 0).toLocaleString('fr-FR')} TND`,
+      value: `${formatNombre(stats?.rentabilite_globale || 0)} TND`,
       sub: 'Marge nette cumulée',
       icon: LuWallet,
       iconClass: 'bg-[#ECFDF5] text-[#065F46]',
@@ -141,7 +159,7 @@ export default function Dashboard() {
           </p>
         </div>
         <Link
-          to="/parcelles"
+          to="/parcelles?nouvelle=1"
           className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#166534] hover:bg-[#15803D] text-white text-sm font-semibold rounded-lg shadow-xs transition-all w-fit"
         >
           <LuPlus className="w-4 h-4" />
@@ -149,62 +167,53 @@ export default function Dashboard() {
         </Link>
       </div>
 
-      {/* Dismissible Weather Alerts */}
-      {visibleAlerts.length > 0 && (
-        <div className="space-y-2.5">
-          {visibleAlerts.map((alert) => {
-            const isDanger = alert.severity === 'danger';
-            const isWarning = alert.severity === 'warning';
-            return (
-              <div
-                key={alert._idx}
-                role="alert"
-                className={`relative overflow-hidden rounded-xl border p-4 flex items-start justify-between gap-4 shadow-xs ${
-                  isDanger
-                    ? 'bg-red-50 border-red-200 text-red-900'
-                    : isWarning
-                    ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#78350F]'
-                    : 'bg-sky-50 border-sky-200 text-sky-900'
-                }`}
+      {/* Alertes météo en cours : notifications visuelles */}
+      {activeAlerts.length > 0 && (
+        <section className="space-y-2.5" aria-label="Alertes météo en cours">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
+              <span className="relative inline-flex">
+                <LuBell className="w-4 h-4 text-[#D97706]" />
+                <span className="absolute -top-1 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                  {activeAlerts.length}
+                </span>
+              </span>
+              <span className="ml-1">Alertes météo en cours</span>
+              {dangerCount > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[11px] font-semibold">
+                  {dangerCount} critique{dangerCount > 1 ? 's' : ''}
+                </span>
+              )}
+            </h2>
+            {activeAlerts.length > ALERTS_PREVIEW && (
+              <button
+                type="button"
+                onClick={() => setShowAllAlerts((value) => !value)}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#166534] hover:text-[#15803D]"
               >
-                <div
-                  className={`absolute left-0 top-0 bottom-0 w-1.5 ${
-                    isDanger ? 'bg-red-600' : isWarning ? 'bg-[#D97706]' : 'bg-sky-600'
-                  }`}
-                />
-                <div className="flex items-start gap-3 pl-2">
-                  <div
-                    className={`p-2 rounded-lg shrink-0 ${
-                      isDanger
-                        ? 'bg-red-100 text-red-700'
-                        : isWarning
-                        ? 'bg-[#FEF3C7] text-[#D97706]'
-                        : 'bg-sky-100 text-sky-700'
-                    }`}
-                  >
-                    <LuTriangleAlert className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2 mb-0.5">
-                      <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/70">
-                        {isDanger ? 'Alerte Critique' : isWarning ? 'Vigilance Météo' : 'Information'}
-                      </span>
-                    </div>
-                    <p className="text-sm font-medium">{alert.message}</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setDismissedAlerts((prev) => [...prev, alert._idx])}
-                  className="p-1.5 rounded-lg hover:bg-black/5 transition-colors shrink-0"
-                  aria-label="Fermer l'alerte"
-                >
-                  <LuX className="w-4 h-4" />
-                </button>
-              </div>
-            );
-          })}
-        </div>
+                {showAllAlerts ? (
+                  <>
+                    Réduire <LuChevronUp className="w-3.5 h-3.5" />
+                  </>
+                ) : (
+                  <>
+                    Voir les {activeAlerts.length} alertes <LuChevronDown className="w-3.5 h-3.5" />
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+          {visibleAlerts.map((alert) => (
+            <WeatherAlert
+              key={alertKey(alert)}
+              alert={alert}
+              onDismiss={() => setDismissedAlerts((prev) => [...prev, alertKey(alert)])}
+            />
+          ))}
+        </section>
+      )}
+      {activeAlerts.length === 0 && alertsInfo && (
+        <p className="text-xs text-slate-500 bg-white border border-slate-200/80 rounded-lg px-3 py-2">{alertsInfo}</p>
       )}
 
       {/* 4 KPI Cards */}
@@ -291,7 +300,7 @@ export default function Dashboard() {
             <p className="text-xs text-slate-500 mt-0.5">
               Total engagé :{' '}
               <span className="font-semibold text-slate-700 tabular-nums">
-                {totalDepensesChart.toLocaleString('fr-FR')} TND
+                {formatNombre(totalDepensesChart)} TND
               </span>
             </p>
           </div>
@@ -316,7 +325,7 @@ export default function Dashboard() {
                       ))}
                     </Pie>
                     <Tooltip
-                      formatter={(value) => `${parseFloat(value).toLocaleString('fr-FR')} TND`}
+                      formatter={(value) => `${formatNombre(value)} TND`}
                       contentStyle={{
                         borderRadius: '0.75rem',
                         border: '1px solid #E2E8F0',
@@ -344,7 +353,7 @@ export default function Dashboard() {
                       <div className="flex items-center gap-3 shrink-0 tabular-nums">
                         <span className="text-slate-400 font-semibold">{pct}%</span>
                         <span className="text-slate-900 font-semibold">
-                          {parseFloat(d.total).toLocaleString('fr-FR')} TND
+                          {formatNombre(d.total)} TND
                         </span>
                       </div>
                     </div>
@@ -358,6 +367,66 @@ export default function Dashboard() {
             </div>
           )}
         </div>
+      </section>
+
+      {/* Résumé des parcelles */}
+      <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-6">
+        <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+          <div>
+            <h2 className="font-display text-lg font-bold text-slate-900">Résumé des parcelles</h2>
+            <p className="text-xs text-slate-500 mt-0.5">Cultures en cours et marge nette de chaque parcelle</p>
+          </div>
+          <Link
+            to="/parcelles"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#166534] hover:text-[#15803D]"
+          >
+            <span>Toutes les parcelles ({parcelles.length})</span>
+            <LuArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+        {parcellesResume.length > 0 ? (
+          <div className="divide-y divide-slate-100">
+            {parcellesResume.map((p) => {
+              const marge = parseFloat(p.total_revenus || 0) - parseFloat(p.total_depenses || 0);
+              const actives = Number(p.nb_cultures_actives || 0);
+              return (
+                <Link
+                  key={p.id}
+                  to={`/parcelles/${p.id}`}
+                  className="flex items-center justify-between gap-4 py-3 px-2 rounded-lg hover:bg-[#F7F8F5] transition-colors"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-900 truncate">{p.nom}</p>
+                    <p className="text-xs text-slate-500 truncate mt-0.5">
+                      {formatNombre(p.surface_ha)} ha
+                      {p.type_sol ? ` · ${p.type_sol}` : ''} ·{' '}
+                      {actives > 0
+                        ? `${actives} culture${actives > 1 ? 's' : ''} en cours${p.cultures_en_cours ? ` (${p.cultures_en_cours})` : ''}`
+                        : 'aucune culture en cours'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    {p.latitude != null && (
+                      <LuMapPin className="w-3.5 h-3.5 text-[#166534]" title="Géolocalisée : alertes météo actives" />
+                    )}
+                    <span
+                      className={`text-xs font-semibold px-2.5 py-1 rounded-full tabular-nums ${
+                        marge >= 0 ? 'bg-[#ECFDF5] text-[#065F46]' : 'bg-red-50 text-red-700'
+                      }`}
+                    >
+                      {marge >= 0 ? '+' : ''}
+                      {formatNombre(marge)} TND
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-slate-400 text-sm py-6 text-center">
+            Aucune parcelle pour le moment : créez votre première parcelle.
+          </p>
+        )}
       </section>
 
       {/* Activité récente */}
@@ -390,15 +459,13 @@ export default function Dashboard() {
                   className="flex items-center justify-between gap-4 p-3 rounded-xl hover:bg-[#F7F8F5] transition-colors"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <div
-                      className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-                        isRecolte
-                          ? 'bg-amber-50 text-amber-700'
-                          : 'bg-[#ECFDF5] text-[#065F46]'
-                      }`}
-                    >
-                      {isRecolte ? <LuPackage className="w-4 h-4" /> : <LuWrench className="w-4 h-4" />}
-                    </div>
+                    {isRecolte ? (
+                      <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-amber-50 text-amber-700">
+                        <LuPackage className="w-4 h-4" />
+                      </div>
+                    ) : (
+                      <InterventionIcon type={activity.label} />
+                    )}
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="text-sm font-semibold text-slate-900 truncate">
@@ -415,12 +482,13 @@ export default function Dashboard() {
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 truncate mt-0.5">
-                        {activity.parcelle} — {activity.description}
+                        {activity.parcelle}
+                        {activity.description ? ` — ${activity.description}` : ''}
                       </p>
                     </div>
                   </div>
                   <span className="text-xs font-medium text-slate-400 whitespace-nowrap tabular-nums">
-                    {new Date(activity.date).toLocaleDateString('fr-FR')}
+                    {formatDate(activity.date)}
                   </span>
                 </div>
               );

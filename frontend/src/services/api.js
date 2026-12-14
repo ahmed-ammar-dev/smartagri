@@ -1,7 +1,10 @@
 import axios from 'axios';
-import { queueRequest } from './offlineSync';
+import toast from 'react-hot-toast';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+// Émis quand le serveur refuse le jeton (expiré ou compte supprimé).
+export const SESSION_EXPIRED = 'smartagri:session-expired';
 
 const api = axios.create({
   baseURL: API_URL,
@@ -19,29 +22,55 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Intercepteur pour gérer les erreurs d'authentification et le mode hors ligne
+// Un 401 sur le formulaire de connexion ou d'inscription signifie "identifiants
+// incorrects" : on laisse la page afficher le message au lieu de la recharger.
+const AUTH_FORMS = ['/auth/login', '/auth/register'];
+
 api.interceptors.response.use(
   (response) => response,
-  async (error) => {
-    if (error.response?.status === 401) {
+  (error) => {
+    const url = error.config?.url || '';
+    const isAuthForm = AUTH_FORMS.some((path) => url.startsWith(path));
+    if (error.response?.status === 401 && !isAuthForm && localStorage.getItem('smartagri_token')) {
       localStorage.removeItem('smartagri_token');
       localStorage.removeItem('smartagri_user');
-      window.location.href = '/login';
+      window.dispatchEvent(new Event(SESSION_EXPIRED));
     }
-
-    // Queue mutation requests when offline (network error, no response)
-    if (!error.response && error.config && ['post', 'put', 'delete'].includes(error.config.method)) {
-      await queueRequest({
-        method: error.config.method.toUpperCase(),
-        url: error.config.baseURL + error.config.url,
-        data: error.config.data ? JSON.parse(error.config.data) : null,
-        headers: error.config.headers,
-      });
-    }
-
     return Promise.reject(error);
   }
 );
+
+// ==================== HORS LIGNE ====================
+// Sans réseau, le Service Worker met la requête en file et répond 202 { queued: true }.
+export function isQueued(response) {
+  return response?.status === 202 && response?.data?.queued === true;
+}
+
+// Affiche la confirmation adaptée ; renvoie true si l'action attend la synchronisation.
+export function notifySaved(response, successMessage) {
+  if (isQueued(response)) {
+    toast(response.data.message, { icon: '🕓', duration: 5000 });
+    return true;
+  }
+  toast.success(successMessage);
+  return false;
+}
+
+export function errorMessage(error, fallback = 'Une erreur est survenue.') {
+  if (error?.response?.data?.message) return error.response.data.message;
+  if (error?.response) return fallback;
+  return 'Serveur injoignable : vérifiez votre connexion.';
+}
+
+// Erreurs de validation renvoyées par le serveur : { champ: message }.
+export function fieldErrors(error) {
+  const list = error?.response?.data?.errors;
+  if (!Array.isArray(list)) return {};
+  return Object.fromEntries(list.map((item) => [item.champ, item.message]));
+}
+
+// Identifiant provisoire d'un élément saisi hors ligne, pas encore enregistré sur le serveur.
+export const isTemporaryId = (id) => String(id).startsWith('tmp-');
 
 // ==================== AUTH ====================
 export const authService = {
@@ -97,6 +126,7 @@ export const depenseService = {
 export const meteoService = {
   getCurrent: (parcelleId) => api.get(`/meteo/${parcelleId}/current`),
   getForecast: (parcelleId) => api.get(`/meteo/${parcelleId}/forecast`),
+  getParcelleAlerts: (parcelleId) => api.get(`/meteo/${parcelleId}/alerts`),
   getAlerts: () => api.get('/meteo/alerts/all'),
   getAlertHistory: () => api.get('/meteo/alerts/history'),
 };

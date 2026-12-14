@@ -3,6 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { LuSprout, LuUser, LuMail, LuLock, LuArrowRight } from 'react-icons/lu';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
+import { validateRegister, firstError } from '../utils/validation';
+import { errorMessage, fieldErrors } from '../services/api';
+import FieldError from '../components/FieldError';
+
+const fieldClass = (error) =>
+  `w-full pl-10 pr-4 py-2.5 rounded-lg border ${
+    error ? 'border-red-400 focus:ring-red-200' : 'border-slate-300 focus:border-[#166534] focus:ring-[#166534]/15'
+  } bg-white text-slate-900 placeholder:text-slate-400 focus:ring-2 outline-none transition-all text-sm`;
 
 export default function RegisterPage() {
   const [nom, setNom] = useState('');
@@ -10,17 +18,16 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState({});
   const { register } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (password !== confirmPassword) {
-      toast.error('Les mots de passe ne correspondent pas');
-      return;
-    }
-    if (password.length < 6) {
-      toast.error('Le mot de passe doit contenir au moins 6 caractères');
+    const validation = validateRegister({ nom, email, mot_de_passe: password, confirmation: confirmPassword });
+    setErrors(validation);
+    if (firstError(validation)) {
+      toast.error(firstError(validation));
       return;
     }
     setLoading(true);
@@ -29,7 +36,8 @@ export default function RegisterPage() {
       toast.success('Inscription réussie ! Bienvenue sur SmartAgri');
       navigate('/dashboard');
     } catch (error) {
-      toast.error(error.response?.data?.message || "Erreur lors de l'inscription");
+      setErrors(fieldErrors(error));
+      toast.error(errorMessage(error, "Erreur lors de l'inscription"));
     } finally {
       setLoading(false);
     }
@@ -77,7 +85,7 @@ export default function RegisterPage() {
           <h1 className="font-display text-2xl font-bold text-slate-900 mb-1.5">Créer un compte</h1>
           <p className="text-sm text-slate-500 mb-7">Remplissez le formulaire pour démarrer</p>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">Nom complet</label>
               <div className="relative">
@@ -88,9 +96,12 @@ export default function RegisterPage() {
                   onChange={(e) => setNom(e.target.value)}
                   placeholder="Ahmed Ammar"
                   required
-                  className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15 outline-none transition-all text-sm"
+                  maxLength={100}
+                  autoComplete="name"
+                  className={fieldClass(errors.nom)}
                 />
               </div>
+              <FieldError message={errors.nom} />
             </div>
 
             <div>
@@ -103,9 +114,12 @@ export default function RegisterPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="votre@email.com"
                   required
-                  className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15 outline-none transition-all text-sm"
+                  maxLength={255}
+                  autoComplete="email"
+                  className={fieldClass(errors.email)}
                 />
               </div>
+              <FieldError message={errors.email} />
             </div>
 
             <div>
@@ -118,9 +132,12 @@ export default function RegisterPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Min. 6 caractères"
                   required
-                  className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15 outline-none transition-all text-sm"
+                  maxLength={128}
+                  autoComplete="new-password"
+                  className={fieldClass(errors.mot_de_passe)}
                 />
               </div>
+              <FieldError message={errors.mot_de_passe} />
             </div>
 
             <div>
@@ -133,9 +150,12 @@ export default function RegisterPage() {
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
                   required
-                  className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15 outline-none transition-all text-sm"
+                  maxLength={128}
+                  autoComplete="new-password"
+                  className={fieldClass(errors.confirmation)}
                 />
               </div>
+              <FieldError message={errors.confirmation} />
             </div>
 
             <button

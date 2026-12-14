@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense, startTransition } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   LuLayoutDashboard,
@@ -13,8 +13,11 @@ import {
   LuSprout,
   LuWifi,
   LuWifiOff,
+  LuRefreshCw,
 } from 'react-icons/lu';
 import { useAuth } from '../../context/AuthContext';
+import PageLoader from '../PageLoader';
+import { subscribePending, syncNow, warmOfflineCache } from '../../services/offlineSync';
 
 const baseMenuItems = [
   { path: '/dashboard', label: 'Tableau de bord', icon: LuLayoutDashboard },
@@ -26,9 +29,11 @@ const baseMenuItems = [
 export default function Layout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
+  const [pending, setPending] = useState(0);
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const userId = user?.id;
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -41,9 +46,28 @@ export default function Layout({ children }) {
     };
   }, []);
 
+  useEffect(() => subscribePending(setPending), []);
+
+  // Garde les données de toutes les parcelles consultables hors ligne.
+  useEffect(() => {
+    if (isOnline && userId) warmOfflineCache(userId);
+  }, [isOnline, userId]);
+
   const handleLogout = () => {
-    logout();
-    navigate('/');
+    if (
+      pending > 0 &&
+      !window.confirm(
+        `${pending} saisie(s) hors ligne ne sont pas encore synchronisées. Elles seront envoyées dès le retour du réseau. Se déconnecter quand même ?`
+      )
+    ) {
+      return;
+    }
+    // Les deux mises à jour dans la même transition : sinon la route privée redirige
+    // d'abord vers /login avant que la navigation vers l'accueil ne soit appliquée.
+    startTransition(() => {
+      logout();
+      navigate('/');
+    });
   };
 
   const menuItems = user?.role === 'admin'
@@ -57,6 +81,10 @@ export default function Layout({ children }) {
     month: 'long',
     day: 'numeric',
   });
+
+  let statusLabel = 'Mode hors-ligne prêt';
+  if (!isOnline) statusLabel = pending > 0 ? `Hors ligne · ${pending} en attente` : 'Hors ligne · consultation';
+  else if (pending > 0) statusLabel = `${pending} saisie${pending > 1 ? 's' : ''} à synchroniser`;
 
   return (
     <div className="flex h-screen bg-[#F7F8F5] text-[#0F172A]">
@@ -180,34 +208,49 @@ export default function Layout({ children }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            {/* Offline / Online PWA Pill */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {/* Statut réseau et synchronisation (PWA) */}
             <div
-              className={`hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium ${
-                isOnline
-                  ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
-                  : 'bg-amber-50 border-amber-200 text-amber-800'
+              role="status"
+              title={statusLabel}
+              className={`flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-full border text-xs font-medium ${
+                !isOnline
+                  ? 'bg-amber-50 border-amber-200 text-amber-800'
+                  : pending > 0
+                  ? 'bg-sky-50 border-sky-200 text-sky-800'
+                  : 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
               }`}
             >
               {isOnline ? (
-                <>
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10B981] opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-[#10B981]" />
-                  </span>
-                  <LuWifi className="w-3.5 h-3.5" />
-                  <span>Mode hors-ligne prêt</span>
-                </>
+                pending > 0 ? (
+                  <LuRefreshCw className="w-3.5 h-3.5" />
+                ) : (
+                  <>
+                    <span className="relative flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10B981] opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-[#10B981]" />
+                    </span>
+                    <LuWifi className="w-3.5 h-3.5" />
+                  </>
+                )
               ) : (
-                <>
-                  <LuWifiOff className="w-3.5 h-3.5" />
-                  <span>Hors ligne (Sync en attente)</span>
-                </>
+                <LuWifiOff className="w-3.5 h-3.5" />
+              )}
+              <span className="hidden md:inline">{statusLabel}</span>
+              {pending > 0 && <span className="md:hidden tabular-nums">{pending}</span>}
+              {isOnline && pending > 0 && (
+                <button
+                  type="button"
+                  onClick={() => syncNow()}
+                  className="ml-1 px-2 py-0.5 rounded-full bg-white border border-sky-200 text-sky-800 font-semibold hover:bg-sky-100"
+                >
+                  Synchroniser
+                </button>
               )}
             </div>
 
             <Link
-              to="/parcelles"
+              to="/parcelles?nouvelle=1"
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#166534] hover:bg-[#15803D] text-white text-xs sm:text-sm font-semibold shadow-xs transition-all active:scale-[0.99]"
             >
               <LuPlus className="w-4 h-4" />
@@ -218,7 +261,9 @@ export default function Layout({ children }) {
         </header>
 
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          <div className="max-w-7xl mx-auto">{children}</div>
+          <div className="max-w-7xl mx-auto">
+            <Suspense fallback={<PageLoader />}>{children}</Suspense>
+          </div>
         </main>
       </div>
     </div>

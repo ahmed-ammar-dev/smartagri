@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   BarChart,
   Bar,
@@ -10,7 +10,9 @@ import {
   Legend,
 } from 'recharts';
 import { LuDownload, LuTrendingUp, LuTrendingDown, LuWallet } from 'react-icons/lu';
-import { dashboardService, exportService } from '../services/api';
+import { dashboardService, exportService, errorMessage } from '../services/api';
+import { DATA_CHANGED } from '../services/offlineSync';
+import { todayInput } from '../utils/format';
 import toast from 'react-hot-toast';
 
 export default function Finances() {
@@ -20,11 +22,7 @@ export default function Finances() {
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
 
-  useEffect(() => {
-    loadFinances();
-  }, []);
-
-  const loadFinances = async () => {
+  const loadFinances = useCallback(async () => {
     try {
       const [rentRes, depRes, statsRes] = await Promise.allSettled([
         dashboardService.getRentabiliteParcelles(),
@@ -39,7 +37,13 @@ export default function Finances() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    loadFinances();
+    window.addEventListener(DATA_CHANGED, loadFinances);
+    return () => window.removeEventListener(DATA_CHANGED, loadFinances);
+  }, [loadFinances]);
 
   const handleExport = async (type) => {
     setExporting(true);
@@ -48,10 +52,10 @@ export default function Finances() {
       let filename;
       if (type === 'rentabilite') {
         response = await exportService.rentabiliteCSV();
-        filename = `smartagri_rentabilite_${new Date().toISOString().split('T')[0]}.csv`;
+        filename = `smartagri_rentabilite_${todayInput()}.csv`;
       } else {
         response = await exportService.interventionsCSV();
-        filename = `smartagri_interventions_${new Date().toISOString().split('T')[0]}.csv`;
+        filename = `smartagri_interventions_${todayInput()}.csv`;
       }
       const blob = new Blob([response.data], { type: 'text/csv;charset=utf-8;' });
       const url = window.URL.createObjectURL(blob);
@@ -63,8 +67,8 @@ export default function Finances() {
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
       toast.success('Export téléchargé !');
-    } catch {
-      toast.error("Erreur lors de l'export");
+    } catch (error) {
+      toast.error(errorMessage(error, "Erreur lors de l'export"));
     } finally {
       setExporting(false);
     }

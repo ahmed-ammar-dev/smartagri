@@ -1,43 +1,48 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Layout from './components/layout/Layout';
-import LandingPage from './pages/LandingPage';
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
-import Dashboard from './pages/Dashboard';
-import Parcelles from './pages/Parcelles';
-import ParcelleDetail from './pages/ParcelleDetail';
-import Finances from './pages/Finances';
-import Profile from './pages/Profile';
-import AdminDashboard from './pages/AdminDashboard';
+import PageLoader from './components/PageLoader';
+import ErrorBoundary from './components/ErrorBoundary';
+import PwaPrompt from './components/PwaPrompt';
 import './App.css';
 
+// Chaque page est chargée à la demande : la page d'accueil (three.js, gsap, modèle 3D)
+// ne ralentit plus l'ouverture de l'application (objectif < 3 s, CDC §4.3).
+const LandingPage = lazy(() => import('./pages/LandingPage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Parcelles = lazy(() => import('./pages/Parcelles'));
+const ParcelleDetail = lazy(() => import('./pages/ParcelleDetail'));
+const Finances = lazy(() => import('./pages/Finances'));
+const Profile = lazy(() => import('./pages/Profile'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+
 function PrivateRoute({ children }) {
-  const { user, loading } = useAuth();
-  if (loading) return <div className="flex items-center justify-center h-screen"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div></div>;
-  return user ? children : <Navigate to="/login" />;
+  const { user } = useAuth();
+  return user ? children : <Navigate to="/login" replace />;
 }
 
 function AdminRoute({ children }) {
-  const { user, loading } = useAuth();
-  if (loading) return <div className="flex items-center justify-center h-screen"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div></div>;
-  if (!user) return <Navigate to="/login" />;
-  if (user.role !== 'admin') return <Navigate to="/dashboard" />;
+  const { user } = useAuth();
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.role !== 'admin') return <Navigate to="/dashboard" replace />;
   return children;
 }
 
+// Pages réservées au visiteur (non connecté) : accueil, inscription, connexion.
 function PublicRoute({ children }) {
-  const { user, loading } = useAuth();
-  if (loading) return null;
-  return user ? <Navigate to="/dashboard" /> : children;
+  const { user } = useAuth();
+  return user ? <Navigate to="/dashboard" replace /> : children;
 }
 
-function App() {
+function AppRoutes() {
+  const location = useLocation();
   return (
-    <AuthProvider>
-      <Router>
-        <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
+    <ErrorBoundary resetKey={location.pathname}>
+      <Suspense fallback={<PageLoader fullScreen />}>
         <Routes>
           {/* Public Routes */}
           <Route path="/" element={<PublicRoute><LandingPage /></PublicRoute>} />
@@ -55,8 +60,20 @@ function App() {
           <Route path="/admin" element={<AdminRoute><Layout><AdminDashboard /></Layout></AdminRoute>} />
 
           {/* Catch all */}
-          <Route path="*" element={<Navigate to="/" />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <Router>
+        <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
+        <PwaPrompt />
+        <AppRoutes />
       </Router>
     </AuthProvider>
   );

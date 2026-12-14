@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Lenis from 'lenis';
 import gsap from 'gsap';
@@ -11,12 +11,34 @@ import {
   LuRuler,
   LuLayers,
 } from 'react-icons/lu';
-import SmartParcelScene from '../components/landing/SmartParcelScene';
 import AgronomyPipeline from '../components/landing/AgronomyPipeline';
 import ClosingSheet from '../components/landing/ClosingSheet';
 import { CountUp, Magnet, SplitText, SpotlightCard } from '../components/landing/ReactBits';
 
 gsap.registerPlugin(ScrollTrigger);
+
+// Scène 3D (three.js, ~1 Mo, et modèle de 8 Mo) chargée à part : le texte de la page
+// s'affiche sans l'attendre (CDC §4.3, chargement < 3 s).
+const SmartParcelScene = lazy(() => import('../components/landing/SmartParcelScene'));
+
+// Économiseur de données ou réseau 2G : la page reste complète, sans la scène 3D.
+const lightMode = () => {
+  const connection = typeof navigator === 'undefined' ? null : navigator.connection;
+  return Boolean(connection && (connection.saveData || /(^|-)2g$/.test(connection.effectiveType || '')));
+};
+
+// Sans WebGL ou si la scène ne se charge pas (hors ligne), la page s'affiche sans elle.
+class SceneBoundary extends Component {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 export default function LandingPage() {
   const scrollRef = useRef(0);
@@ -120,7 +142,13 @@ export default function LandingPage() {
   return (
     <div className="relative min-h-screen text-[#0F172A] selection:bg-[#DCFCE7] selection:text-[#166534]">
       {/* Fixed 3D Smart Parcel Canvas */}
-      <SmartParcelScene scrollRef={scrollRef} mouseRef={mouseRef} />
+      {!lightMode() && (
+        <SceneBoundary>
+          <Suspense fallback={null}>
+            <SmartParcelScene scrollRef={scrollRef} mouseRef={mouseRef} />
+          </Suspense>
+        </SceneBoundary>
+      )}
 
       {/* Subtle Architectural Vertical Hairlines */}
       <div
