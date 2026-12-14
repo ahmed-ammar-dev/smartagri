@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Service Worker généré par vite-plugin-pwa en développement
+dev-dist
