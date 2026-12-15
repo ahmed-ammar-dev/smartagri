@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Agri — Présentation du projet</title>
+<meta name="claude:search" content="Présentation animée du projet Smart Agri, une application web de gestion d'exploitation agricole. On la fait défiler au clavier comme un diaporama : l'histoire d'un agriculteur débordé par son carnet, puis l'architecture, l'API, la sécurité, les alertes météo, les fonctionnalités et la démonstration. Style cinématographique avec paysage peint, transition à travers une lettre du titre et captures d'écran réelles. Aussi appelée deck, slides ou soutenance.">
+<meta name="description" content="Smart Agri, le carnet numérique de l'agriculteur — ENET'Com, TP Développement Web Dynamique.">
+<link rel="stylesheet" href="../assets/fonts/fonts.css">
+<link rel="stylesheet" href="deck.css">
+<script>
+  // ✏️ Réglages de la présentation : modifiez librement ces valeurs (puis relancez le build, ou
+  // modifiez-les directement dans le fichier SmartAgri-presentation.html).
+  window.DECK_CONFIG = {
+    // Les trois membres de l'équipe (couverture, dernière slide).
+    team: ['Ahmed Ammar', 'Edam Abid', 'Ahmed Ammar'],
+    // Qui parle sur chaque partie (affiché dans les notes : touche N, ou fenêtre P).
+    speakers: { 1: 'Ahmed Ammar', 2: 'Edam Abid', 3: 'Ahmed Ammar' },
+    // Adresse de l'application pour la démo en direct.
+    demoUrl: 'http://localhost:3000',
+    // Durée de l'oral, en minutes (minuteur : touche T).
+    minutes: 15,
+  };
+</script>
+<!-- ASSETS -->
+</head>
+<body>
+<div class="deck" id="deck">
+<div class="stage" id="stage">
+
+<!-- ======================================================================
+     01 · COUVERTURE (page Prisma : vidéo de fond) — le portail s'ouvre dans le « A » de Agri
+     ====================================================================== -->
+<section class="slide cover" id="cover" data-title="Couverture" data-speaker="1" data-chrome="off">
+  <canvas class="cover-canvas" aria-hidden="true"></canvas>
+  <h1 class="sr-only">Smart Agri</h1>
+  <nav class="cover-nav" aria-label="Plan de la présentation">
+    <span>Le constat</span><span>La solution</span><span>Architecture</span><span>Fonctionnalités</span><span>Démo</span>
+  </nav>
+  <div class="cover-side">
+    <p class="cover-text">*Le carnet numérique de l'agriculteur&#8239;: parcelles, cultures, interventions, récoltes, dépenses et alertes météo, réunis dans une application web progressive qui fonctionne même sans réseau.</p>
+    <p class="cover-team"><span data-team="names"></span><small>ENET'Com Sfax · 2e année IDSD · TP Développement Web Dynamique · 2026–2027</small></p>
+    <button class="cover-cta" type="button" data-next>Découvrir le projet
+      <span class="cover-cta-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.8 12.7 8l-4.2 4.2"/></svg></span>
+    </button>
+  </div>
+  <aside class="notes">
+    <p><b>Accueil (≈ 20 s).</b> «&nbsp;Bonjour à toutes et à tous. Nous sommes <span data-team="names"></span>, en 2e année IDSD à l'ENET'Com. Nous allons vous présenter <b>Smart Agri</b>, le carnet numérique de l'agriculteur, réalisé pour le module Développement Web Dynamique.&nbsp;»</p>
+    <p>«&nbsp;Mais avant de parler technique, laissez-nous vous raconter une histoire.&nbsp;» → appuyer : la caméra entre dans le «&nbsp;A&nbsp;» de Agri.</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     02 · L'HISTOIRE DE SALAH — la parcelle oubliée, le carnet qui explose
+     ====================================================================== -->
+<section class="slide story" id="story" data-title="L'histoire de Salah" data-speaker="1" data-steps="4" data-chrome="off">
+  <div class="film">
+    <div class="shot shot-1"><div class="plate" data-story="s1"></div></div>
+    <div class="shot shot-2"><div class="plate" data-story="s2"></div></div>
+    <div class="shot shot-3">
+      <div class="plate" data-story="s3"></div>
+      <div class="notebook" aria-hidden="true">
+        <div class="nb-back"></div>
+        <div class="nb-pages"><i></i><i></i><i></i></div>
+        <div class="nb-tabs"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="nb-cover"><span class="nb-label">Carnet<br>2026</span><i class="nb-band"></i></div>
+      </div>
+    </div>
+    <div class="shot shot-4"><div class="plate" data-story="s4"></div><div class="rage"></div></div>
+    <div class="papers papers--burst" data-papers="burst"></div>
+  </div>
+  <div class="letterbox"><i></i><i></i></div>
+  <p class="slate"><b>Sfax</b><span>fin août</span></p>
+  <div class="subs" aria-live="polite">
+    <p data-for="0">Fin août. Salah découvre sa parcelle du fond&#8239;: ses oliviers n'ont pas survécu à l'été.</p>
+    <p data-for="1">«&#8239;Mais… quand est-ce que je l'ai arrosée pour la dernière fois&#8239;?&#8239;»</p>
+    <p data-for="2">Il ouvre son carnet pour vérifier.</p>
+    <p data-for="4">«&#8239;Arrosage, engrais, factures… Je ne retrouve <em>rien</em>&#8239;!&#8239;»</p>
+  </div>
+  <div class="grain"></div>
+  <aside class="notes">
+    <p><b>Raconter, lentement (≈ 60 s).</b> «&nbsp;Voici Salah, agriculteur près de Sfax. Fin août, il découvre que les oliviers de sa parcelle du fond sont morts.&nbsp;»</p>
+    <p>→ «&nbsp;Il se demande quand il l'a arrosée pour la dernière fois.&nbsp;» → «&nbsp;Il ouvre son carnet pour vérifier…&nbsp;» → les feuilles s'envolent : laisser l'animation parler 2 secondes.</p>
+    <p>→ «&nbsp;Factures, doses, dates… tout est là, mais rien n'est retrouvable. Cette scène, beaucoup d'agriculteurs la vivent chaque saison.&nbsp;»</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     03 · LE CONSTAT (CDC §1.1 – 1.2)
+     ====================================================================== -->
+<section class="slide constat dark" id="constat" data-title="Le constat" data-speaker="1">
+  <div class="papers papers--settled" data-papers="settled" aria-hidden="true"></div>
+  <div class="constat-veil"></div>
+  <header class="head">
+    <p class="eyebrow rise" style="--i:0">01 · Le constat</p>
+    <h2 class="title lines"><span class="line"><span data-line style="--i:0">Sur le terrain, tout se gère</span></span><span class="line"><span data-line style="--i:1">encore <em>sur papier</em>.</span></span></h2>
+    <p class="lead rise" style="--i:3">Carnets, mémoire personnelle, tableaux Excel rudimentaires&#8239;: la gestion quotidienne d'une exploitation reste largement manuelle.</p>
+  </header>
+  <div class="pains">
+    <article class="pain rise" style="--i:4"><i class="ic" data-ic="fileX"></i><h3>Information perdue</h3><p>Dates d'arrosage, doses, factures&#8239;: tout s'éparpille.</p></article>
+    <article class="pain rise" style="--i:5"><i class="ic" data-ic="search"></i><h3>Suivi imprécis</h3><p>Quelle parcelle a reçu quoi, et quand&#8239;?</p></article>
+    <article class="pain rise" style="--i:6"><i class="ic" data-ic="wallet"></i><h3>Rentabilité inconnue</h3><p>Revenus et dépenses jamais rapprochés par parcelle.</p></article>
+    <article class="pain rise" style="--i:7"><i class="ic" data-ic="cloudRain"></i><h3>Météo subie</h3><p>Le gel ou la canicule arrivent sans prévenir.</p></article>
+  </div>
+  <blockquote class="problem step">
+    <p class="problem-tag">Problématique</p>
+    <p>Comment permettre à un agriculteur de <mark>gérer efficacement</mark> ses parcelles, ses cultures et ses interventions, tout en l'aidant à <mark>prendre de meilleures décisions</mark> grâce à la <mark>météo en temps réel</mark> et à une vision claire de sa <mark>rentabilité par parcelle</mark>&#8239;?</p>
+  </blockquote>
+  <aside class="notes">
+    <p><b>Le constat (≈ 45 s).</b> L'histoire de Salah n'est pas exagérée : selon notre cahier des charges, la gestion agricole se fait encore sur des carnets papier, de mémoire ou dans des tableaux Excel rudimentaires.</p>
+    <p>Quatre conséquences : l'information se perd, le suivi est imprécis, la rentabilité réelle de chaque parcelle est inconnue, et la météo est subie au lieu d'être anticipée.</p>
+    <p>→ Lire la problématique, en appuyant sur les mots surlignés.</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     04 · CHAQUE FEUILLE À SA PLACE — les papiers deviennent des modules
+     ====================================================================== -->
+<section class="slide solution" id="solution" data-title="Chaque feuille à sa place" data-speaker="1" data-steps="2">
+  <div class="vale" data-vale="solution"></div>
+  <div class="sol-night"></div>
+  <div class="papers papers--gather" data-papers="gather" aria-hidden="true"></div>
+  <h2 class="sol-question"><span class="sq">Et si chaque feuille trouvait enfin <em>sa place</em>&#8239;?</span></h2>
+  <div class="modules">
+    <article class="module" data-cat="parcelles"><i class="ic" data-ic="map"></i><h3>Parcelles</h3><p>surface, GPS, type de sol</p></article>
+    <article class="module" data-cat="cultures"><i class="ic" data-ic="sprout"></i><h3>Cultures</h3><p>semis, récolte prévue, historique</p></article>
+    <article class="module" data-cat="interventions"><i class="ic" data-ic="droplets"></i><h3>Interventions</h3><p>arrosage, taille, traitements…</p></article>
+    <article class="module" data-cat="recoltes"><i class="ic" data-ic="wheat"></i><h3>Récoltes</h3><p>quantité, qualité, prix</p></article>
+    <article class="module" data-cat="depenses"><i class="ic" data-ic="wallet"></i><h3>Dépenses</h3><p>intrants, main-d'œuvre, matériel</p></article>
+    <article class="module" data-cat="meteo"><i class="ic" data-ic="cloudSun"></i><h3>Météo</h3><p>prévisions et alertes par parcelle</p></article>
+  </div>
+  <div class="sol-brand">
+    <p class="sol-logo"><span class="logo-mark"><i class="ic" data-ic="leaf"></i></span>Smart Agri</p>
+    <p class="sol-tag">Une seule application pour tout le carnet de l'agriculteur.</p>
+  </div>
+  <aside class="notes">
+    <p><b>La transition (≈ 30 s).</b> «&nbsp;Et si chaque feuille trouvait enfin sa place&nbsp;?&nbsp;»</p>
+    <p>→ Les feuilles se rangent : le croquis va dans <b>Parcelles</b>, les dates de semis dans <b>Cultures</b>, l'arrosage et les doses dans <b>Interventions</b>, les pesées dans <b>Récoltes</b>, les factures dans <b>Dépenses</b>, l'inquiétude du gel dans <b>Météo</b>.</p>
+    <p>→ «&nbsp;C'est exactement ce que fait Smart Agri.&nbsp;»</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     05 · L'IDÉE (CDC §1.3 – 1.5) — fond « vale »
+     ====================================================================== -->
+<section class="slide idee light" id="idee" data-title="Smart Agri, l'idée" data-speaker="1">
+  <div class="vale vale--wide" data-vale="idee"></div>
+  <header class="head head--center">
+    <p class="eyebrow rise" style="--i:0">02 · La solution</p>
+    <h2 class="title lines"><span class="line"><span data-line style="--i:0">Un carnet numérique,</span></span><span class="line"><span data-line style="--i:1"><em>intelligent</em> et toujours dans la poche.</span></span></h2>
+  </header>
+  <div class="idee-cards">
+    <article class="glass idee-card rise" style="--i:4">
+      <i class="ic" data-ic="layers"></i><h3>Centraliser</h3>
+      <p>Parcelles, cultures, interventions, récoltes et dépenses au même endroit, avec l'historique complet.</p>
+    </article>
+    <article class="glass idee-card rise" style="--i:5">
+      <i class="ic" data-ic="bell"></i><h3>Anticiper</h3>
+      <p>Alertes automatiques de gel, de canicule et de pluie, selon la position GPS de chaque parcelle.</p>
+    </article>
+    <article class="glass idee-card rise" style="--i:6">
+      <i class="ic" data-ic="chart"></i><h3>Décider</h3>
+      <p>Rentabilité calculée par parcelle (revenus − dépenses) et tableaux de bord graphiques.</p>
+    </article>
+    <article class="glass idee-card rise" style="--i:7">
+      <i class="ic" data-ic="wifiOff"></i><h3>Partout</h3>
+      <p>Application web progressive&#8239;: installable, responsive, utilisable hors ligne dans les champs.</p>
+    </article>
+  </div>
+  <p class="idee-public glass rise" style="--i:9"><b>Pour qui&#8239;?</b><span>Agriculteurs individuels</span><span>Petits exploitants</span><span>Coopératives agricoles</span></p>
+  <aside class="notes">
+    <p><b>L'idée (≈ 40 s).</b> Smart Agri est une <b>application web progressive</b> qui sert de carnet numérique intelligent. Quatre promesses : centraliser, anticiper, décider, et fonctionner partout — même sans réseau.</p>
+    <p>Elle s'adresse aux agriculteurs individuels (olivier, dattes, maraîchage), aux petits exploitants sans formation technique, et aux coopératives.</p>
+    <p>Transition : «&nbsp;<span data-speaker-name="2"></span> va maintenant vous montrer comment l'application fonctionne de l'intérieur.&nbsp;»</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     06 · ARCHITECTURE — client · API REST · PostgreSQL · OpenWeatherMap
+     ====================================================================== -->
+<section class="slide archi light" id="archi" data-title="Architecture" data-speaker="2">
+  <div class="grid-bg"></div>
+  <header class="head">
+    <p class="eyebrow rise" style="--i:0">03 · Architecture</p>
+    <h2 class="title lines"><span class="line"><span data-line style="--i:0">Trois couches, un même langage&#8239;: <em>JSON</em>.</span></span></h2>
+  </header>
+  <div class="archi-map">
+    <svg class="archi-wires" viewBox="0 0 1600 900" aria-hidden="true">
+      <path id="w-req" class="wire" d="M560 470 C 610 470, 600 470, 660 470"/>
+      <path id="w-res" class="wire" d="M660 530 C 600 530, 610 530, 560 530"/>
+      <path id="w-sql" class="wire" d="M1060 560 C 1110 560, 1110 600, 1170 600"/>
+      <path id="w-owm" class="wire wire--ext" d="M1060 360 C 1110 360, 1110 300, 1170 300"/>
+    </svg>
+    <article class="node node-client rise" style="--i:2">
+      <header><i class="ic" data-ic="phone"></i><div><h3>Client — PWA</h3><p>React 19 · Vite · Tailwind 4 · Recharts</p></div></header>
+      <ul>
+        <li><b>9 écrans</b> React (routes protégées)</li>
+        <li><b>Axios</b> + jeton JWT dans chaque requête</li>
+        <li><b>Validation</b> des formulaires côté client</li>
+        <li class="sw"><b>Service Worker Workbox</b><span>cache + file d'attente hors ligne</span></li>
+      </ul>
+    </article>
+    <article class="node node-api rise" style="--i:3">
+      <header><i class="ic" data-ic="server"></i><div><h3>API REST</h3><p>Node.js · Express 4</p></div></header>
+      <ol class="chain">
+        <li>helmet · cors</li>
+        <li>express.json <small>≤ 100 ko</small></li>
+        <li>sanitize <small>anti-XSS</small></li>
+        <li>auth <small>JWT</small></li>
+        <li>express-validator</li>
+        <li class="ctrl">contrôleurs</li>
+      </ol>
+      <p class="routes"><span>/auth</span><span>/parcelles</span><span>/meteo</span><span>/dashboard</span><span>/export</span><span>/admin</span></p>
+    </article>
+    <article class="node node-db rise" style="--i:4">
+      <header><i class="ic" data-ic="database"></i><div><h3>PostgreSQL</h3><p>driver pg · requêtes paramétrées</p></div></header>
+      <p class="tables"><span>utilisateurs</span><span>parcelles</span><span>cultures</span><span>interventions</span><span>recoltes</span><span>depenses</span><span>alertes_meteo</span><span>meteo_cache</span></p>
+    </article>
+    <article class="node node-owm rise" style="--i:5">
+      <header><i class="ic" data-ic="cloudSun"></i><div><h3>OpenWeatherMap</h3><p>météo actuelle + prévisions 5 j</p></div></header>
+    </article>
+    <p class="wire-label wl-req rise" style="--i:6">HTTP · JSON<br><b>Bearer JWT</b></p>
+    <p class="wire-label wl-sql rise" style="--i:6">SQL<br>paramétré</p>
+    <p class="wire-label wl-owm rise" style="--i:6">axios · cache 30 min</p>
+    <div class="packets step" data-step="1">
+      <span class="packet p-req">GET /api/parcelles</span>
+      <span class="packet p-sql">SELECT … WHERE id_utilisateur = $1</span>
+      <span class="packet p-res">200 · [ {…}, {…} ]</span>
+    </div>
+  </div>
+  <aside class="notes">
+    <p><b>Architecture (≈ 60 s).</b> Trois couches qui communiquent en JSON.</p>
+    <p>À gauche, le <b>client</b> : une PWA React 19, construite avec Vite et Tailwind, graphiques Recharts. Axios ajoute le jeton JWT à chaque requête, et un Service Worker Workbox gère le cache et la file d'attente hors ligne.</p>
+    <p>Au centre, l'<b>API REST</b> Node.js / Express : chaque requête traverse une chaîne de middlewares — en-têtes de sécurité, CORS, limite de taille, nettoyage XSS, authentification, validation — avant d'arriver au contrôleur.</p>
+    <p>À droite, <b>PostgreSQL</b>, toujours interrogé avec des requêtes paramétrées, et <b>OpenWeatherMap</b>, dont les réponses sont mises en cache 30 minutes en base.</p>
+    <p>→ Animation : une requête fait l'aller-retour.</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     07 · LE PARCOURS D'UNE REQUÊTE (step-stack)
+     ====================================================================== -->
+<section class="slide requete light" id="requete" data-title="Le parcours d'une requête" data-speaker="2">
+  <div class="marquee" aria-hidden="true"><div><span>Comment ça marche —</span><span>Comment ça marche —</span><span>Comment ça marche —</span><span>Comment ça marche —</span></div></div>
+  <header class="head">
+    <p class="eyebrow rise" style="--i:0">04 · Une requête de bout en bout</p>
+    <h2 class="title lines"><span class="line"><span data-line style="--i:0">Salah enregistre un <em>arrosage</em>.</span></span></h2>
+  </header>
+  <div class="stack">
+    <article class="card-step" style="--n:0"><span class="tag tag--client">Client</span><b class="num">1</b><h3>Formulaire React</h3><p>Champs vérifiés avant l'envoi&#8239;: type connu, date valide, dose&nbsp;&gt;&nbsp;0.</p><code>validateIntervention(form)</code></article>
+    <article class="card-step" style="--n:1"><span class="tag tag--client">Client</span><b class="num">2</b><h3>Appel Axios</h3><p>Le jeton est ajouté par un intercepteur.</p><code>POST /api/parcelles/1/interventions<br>Authorization: Bearer eyJhbGci…</code></article>
+    <article class="card-step step" data-step="1" style="--n:2"><span class="tag tag--server">Serveur</span><b class="num">3</b><h3>Middlewares</h3><p>En-têtes de sécurité, CORS, corps JSON ≤ 100&nbsp;ko, balises HTML retirées.</p><code>helmet() → cors() → json() → sanitize</code></article>
+    <article class="card-step step" data-step="1" style="--n:3"><span class="tag tag--server">Serveur</span><b class="num">4</b><h3>Jeton puis validation</h3><p>Utilisateur rechargé depuis la base, puis règles express-validator.</p><code>jwt.verify(token) · body('dose').isFloat({ gt: 0 })</code></article>
+    <article class="card-step step" data-step="2" style="--n:4"><span class="tag tag--db">Base</span><b class="num">5</b><h3>Contrôleur + SQL</h3><p>La parcelle doit appartenir à l'utilisateur&#8239;; requête paramétrée.</p><code>INSERT INTO interventions (…) VALUES ($1, $2, …)</code></article>
+    <article class="card-step step" data-step="2" style="--n:5"><span class="tag tag--client">Client</span><b class="num">6</b><h3>Réponse 201</h3><p>JSON renvoyé, liste mise à jour, notification «&#8239;Intervention ajoutée&#8239;».</p><code>201 Created · { intervention: {…} }</code></article>
+  </div>
+  <aside class="notes">
+    <p><b>Une requête de bout en bout (≈ 50 s).</b> Exemple concret : Salah enregistre un arrosage.</p>
+    <p>1–2 : le formulaire React vérifie les champs, puis Axios envoie un POST avec le jeton JWT.</p>
+    <p>→ 3–4 : côté serveur, la requête traverse les middlewares, le jeton est vérifié et l'utilisateur rechargé depuis la base, puis express-validator contrôle chaque champ.</p>
+    <p>→ 5–6 : le contrôleur vérifie que la parcelle appartient bien à Salah, insère avec une requête paramétrée et renvoie 201 ; l'interface se met à jour.</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     08 · MODÈLE DE DONNÉES (CDC §6)
+     ====================================================================== -->
+<section class="slide modele light" id="modele" data-title="Modèle de données" data-speaker="2">
+  <div class="grid-bg"></div>
+  <header class="head">
+    <p class="eyebrow rise" style="--i:0">05 · Base de données</p>
+    <h2 class="title lines"><span class="line"><span data-line style="--i:0">Tout part de l'<em>utilisateur</em>.</span></span></h2>
+  </header>
+  <div class="erd">
+    <svg class="erd-links" viewBox="0 0 1600 900" aria-hidden="true">
+      <path class="rel r1" d="M392 452 H 520"/>
+      <path class="rel r2 step" data-step="1" d="M820 400 C 875 400, 875 262, 950 262"/>
+      <path class="rel r2 step" data-step="1" d="M820 430 C 885 430, 885 410, 950 410"/>
+      <path class="rel r2 step" data-step="1" d="M820 470 C 885 470, 885 560, 950 560"/>
+      <path class="rel r2 step" data-step="1" d="M820 500 C 875 500, 875 708, 950 708"/>
+      <path class="rel r3 step" data-step="2" d="M670 540 V 700"/>
+      <path class="rel r3 step" data-step="2" d="M392 532 C 462 532, 452 762, 520 762"/>
+    </svg>
+    <article class="tbl t-user rise" style="--i:2"><h3>utilisateurs</h3><ul><li class="pk">id</li><li>nom</li><li>email <small>unique</small></li><li>mot_de_passe <small>bcrypt</small></li><li>date_inscription</li><li>role</li></ul></article>
+    <article class="tbl t-parc rise" style="--i:3"><h3>parcelles</h3><ul><li class="pk">id</li><li>nom · surface_ha</li><li>latitude · longitude</li><li>type_sol · description</li><li class="fk">id_utilisateur</li></ul></article>
+    <article class="tbl t-cult step" data-step="1"><h3>cultures</h3><ul><li>nom_culture · statut</li><li>date_semis · date_recolte_prevue</li><li class="fk">id_parcelle</li></ul></article>
+    <article class="tbl t-int step" data-step="1"><h3>interventions</h3><ul><li>type · date · description</li><li>produit_utilise · dose <small>FLOAT</small></li><li class="fk">id_parcelle</li></ul></article>
+    <article class="tbl t-rec step" data-step="1"><h3>recoltes</h3><ul><li>quantite_kg · date_recolte</li><li>qualite · prix_vente_unitaire</li><li class="fk">id_parcelle</li></ul></article>
+    <article class="tbl t-dep step" data-step="1"><h3>depenses</h3><ul><li>categorie · montant · date</li><li>description</li><li class="fk">id_parcelle</li></ul></article>
+    <article class="tbl t-alert step" data-step="2"><h3>alertes_meteo</h3><ul><li>type_alerte · niveau · message</li><li>temperature · date_prevue</li><li class="fk">id_parcelle · id_utilisateur</li></ul></article>
+    <article class="tbl t-cache step" data-step="2"><h3>meteo_cache</h3><ul><li>latitude · longitude</li><li>type · cached_at</li><li>data <small>JSONB</small></li></ul></article>
+    <p class="card-n c1 rise" style="--i:4">1 — N</p>
+    <p class="erd-note step" data-step="2"><i class="ic" data-ic="shield"></i><span>Clés étrangères <b>ON DELETE CASCADE</b>&#8239;: supprimer une parcelle supprime ses données. Chaque requête filtre par <b>id_utilisateur</b>.</span></p>
+  </div>
+  <aside class="notes">
+    <p><b>Modèle de données (≈ 40 s).</b> Le schéma suit l'entité-association du cahier des charges.</p>
+    <p>Un utilisateur possède N parcelles. → Chaque parcelle porte ses cultures, interventions, récoltes et dépenses (relations 1–N, clés étrangères id_parcelle).</p>
+    <p>→ Deux tables techniques : alertes_meteo garde l'historique des alertes, meteo_cache évite de rappeler l'API météo. Les clés étrangères sont en cascade, et toutes les requêtes filtrent par l'identifiant de l'utilisateur : c'est l'isolation des données.</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     09 · API REST (liste élastique)
+     ====================================================================== -->
+<section class="slide api dark" id="api" data-title="API REST" data-speaker="2" data-steps="2">
+  <header class="head">
+    <p class="eyebrow rise" style="--i:0">06 · API REST</p>
+    <h2 class="title lines"><span class="line"><span data-line style="--i:0"><em class="count" data-count="43">43</em> routes,</span></span><span class="line"><span data-line style="--i:1">une seule règle&#8239;:</span></span><span class="line"><span data-line style="--i:2">chacun ne voit</span></span><span class="line"><span data-line style="--i:3">que ses données.</span></span></h2>
+  </header>
+  <div class="api-legend rise" style="--i:3">
+    <span class="m m-get">GET</span><span class="m m-post">POST</span><span class="m m-put">PUT</span><span class="m m-del">DELETE</span>
+  </div>
+  <div class="api-groups">
+    <p class="api-group" data-g="0"><b>Authentification &amp; parcelles</b><span>inscription, connexion (bcrypt + JWT), profil · CRUD des parcelles et rentabilité</span></p>
+    <p class="api-group" data-g="1"><b>Sous-ressources d'une parcelle</b><span>cultures · interventions · récoltes · dépenses — le même CRUD pour les quatre</span></p>
+    <p class="api-group" data-g="2"><b>Météo, tableau de bord, export, admin</b><span>alertes, prévisions, statistiques, CSV, gestion des comptes</span></p>
+  </div>
+  <div class="api-list" data-api-list></div>
+  <aside class="notes">
+    <p><b>API REST (≈ 40 s).</b> 43 routes, organisées par ressource.</p>
+    <p>D'abord l'authentification — inscription, connexion avec bcrypt et JWT, profil — et le CRUD des parcelles avec le calcul de rentabilité.</p>
+    <p>→ Chaque parcelle a quatre sous-ressources avec exactement le même CRUD : cultures, interventions, récoltes, dépenses.</p>
+    <p>→ Enfin la météo, le tableau de bord, l'export CSV et l'administration (réservée au rôle admin). Toutes les routes exigent un jeton, sauf l'inscription, la connexion et /api/health (état du serveur).</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     10 · SÉCURITÉ (CDC §4.2)
+     ====================================================================== -->
+<section class="slide securite dark" id="securite" data-title="Sécurité" data-speaker="2" data-steps="2">
+  <header class="head">
+    <p class="eyebrow rise" style="--i:0">07 · Sécurité</p>
+    <h2 class="title lines"><span class="line"><span data-line style="--i:0">Six verrous entre un pirate</span></span><span class="line"><span data-line style="--i:1">et les données de Salah.</span></span></h2>
+  </header>
+  <div class="locks">
+    <article class="lock rise" style="--i:3"><i class="ic" data-ic="key"></i><h3>bcrypt</h3><p>Mots de passe hachés et salés (10 tours), jamais stockés en clair.</p></article>
+    <article class="lock rise" style="--i:4"><i class="ic" data-ic="userCheck"></i><h3>JWT</h3><p>Jeton signé, valable 7&nbsp;jours&#8239;; utilisateur rechargé à chaque requête.</p></article>
+    <article class="lock rise" style="--i:5"><i class="ic" data-ic="database"></i><h3>SQL paramétré</h3><p>Aucune concaténation&#8239;: les valeurs passent en $1, $2…</p></article>
+    <article class="lock rise" style="--i:6"><i class="ic" data-ic="code"></i><h3>Anti-XSS + validation</h3><p>Balises HTML retirées, chaque champ validé côté serveur.</p></article>
+    <article class="lock rise" style="--i:7"><i class="ic" data-ic="users"></i><h3>Isolation</h3><p>WHERE id_utilisateur = $1 partout&#8239;: un autre compte obtient 404.</p></article>
+    <article class="lock rise" style="--i:8"><i class="ic" data-ic="shield"></i><h3>Rôles &amp; en-têtes</h3><p>Admin protégé (403), helmet, CORS restreint, corps ≤ 100&nbsp;ko.</p></article>
+  </div>
+  <div class="attack attack--sql step" data-step="1">
+    <p class="attack-title"><i class="ic" data-ic="alert"></i>Tentative d'injection SQL</p>
+    <div class="attack-flow">
+      <div class="atk-in"><small>email saisi</small><code>' OR 1=1 --</code></div>
+      <div class="atk-arrow"></div>
+      <div class="atk-mid"><small>requête exécutée</small><code>SELECT … FROM utilisateurs<br>WHERE email = <b>$1</b></code><code class="params">params&nbsp;: [ "' OR 1=1 --" ]</code></div>
+      <div class="atk-arrow"></div>
+      <div class="atk-out"><small>résultat</small><code class="ok">400 — «&#8239;Email invalide.&#8239;»</code><p>Rejeté dès la validation&#8239;; et même sinon, $1 n'est que du texte.</p></div>
+    </div>
+  </div>
+  <div class="attack attack--xss step" data-step="2">
+    <p class="attack-title"><i class="ic" data-ic="alert"></i>Tentative de XSS stocké</p>
+    <div class="attack-flow">
+      <div class="atk-in"><small>description saisie</small><code>&lt;script&gt;alert('pirate')&lt;/script&gt;Arrosage</code></div>
+      <div class="atk-arrow"></div>
+      <div class="atk-mid"><small>après sanitize</small><code>alert('pirate')Arrosage</code></div>
+      <div class="atk-arrow"></div>
+      <div class="atk-out"><small>affichage React</small><code class="ok">texte inoffensif, échappé</code><p>Aucune balise n'atteint la base ni la page.</p></div>
+    </div>
+  </div>
+  <aside class="notes">
+    <p><b>Sécurité (≈ 50 s).</b> Les exigences §4.2 du cahier des charges, en six verrous : bcrypt, JWT, SQL paramétré, nettoyage XSS + validation serveur, isolation des données, rôles et en-têtes HTTP.</p>
+    <p>→ Démonstration : l'injection classique <code>' OR 1=1 --</code> dans l'email. Elle est rejetée par la validation, et même si elle passait, la valeur est envoyée en paramètre $1 : PostgreSQL la traite comme du texte.</p>
+    <p>→ Un script dans une description : le middleware retire les balises avant la validation, et React échappe tout ce qu'il affiche.</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     11 · MOTEUR D'ALERTES MÉTÉO (F08)
+     ====================================================================== -->
+<section class="slide meteo light" id="meteo" data-title="Alertes météo" data-speaker="2" data-steps="2">
+  <div class="grid-bg"></div>
+  <header class="head">
+    <p class="eyebrow rise" style="--i:0">08 · Météo intelligente</p>
+    <h2 class="title lines"><span class="line"><span data-line style="--i:0">72 heures d'avance sur le <em>gel</em>.</span></span></h2>
+  </header>
+  <ol class="pipeline">
+    <li class="rise" style="--i:2"><i class="ic" data-ic="mapPin"></i><b>Parcelle</b><span>latitude, longitude</span></li>
+    <li class="rise" style="--i:3"><i class="ic" data-ic="database"></i><b>Cache 30 min</b><span>meteo_cache</span></li>
+    <li class="rise" style="--i:4"><i class="ic" data-ic="cloudSun"></i><b>OpenWeatherMap</b><span>actuelle + prévisions</span></li>
+    <li class="rise" style="--i:5"><i class="ic" data-ic="cpu"></i><b>analyserMeteo()</b><span>règles sur 72 h</span></li>
+    <li class="rise" style="--i:6"><i class="ic" data-ic="bell"></i><b>Alertes</b><span>tableau de bord</span></li>
+  </ol>
+  <div class="chart-card glass">
+    <p class="chart-title"><b>Blé dur — Béja</b><span>température prévue, prochaines 72 h</span></p>
+    <svg class="temp-chart" viewBox="0 0 900 330" data-temp-chart aria-hidden="true"></svg>
+    <div class="alert-pop step" data-step="1"><i class="ic" data-ic="snowflake"></i><div><small>Alerte critique · gel</small><p>Risque de gel sur «&#8239;Blé dur — Béja&#8239;» mercredi à 04:00&#8239;: −3,4&nbsp;°C prévus</p></div></div>
+  </div>
+  <div class="rules glass rise" style="--i:7">
+    <p class="rules-title">Règles (utils/meteoAlerts.js)</p>
+    <p class="rule r-gel"><i class="ic" data-ic="snowflake"></i><b>Gel</b><span>≤ 2&nbsp;°C</span><em>critique</em></p>
+    <p class="rule r-can"><i class="ic" data-ic="flame"></i><b>Canicule</b><span>≥ 40&nbsp;°C</span><em>critique</em></p>
+    <p class="rule r-cha"><i class="ic" data-ic="sun"></i><b>Forte chaleur</b><span>≥ 35&nbsp;°C</span><em>attention</em></p>
+    <p class="rule r-plu"><i class="ic" data-ic="cloudRain"></i><b>Pluie</b><span>probabilité ≥ 60&nbsp;%</span><em>info</em></p>
+    <p class="rules-foot step" data-step="2">Les plus graves d'abord, puis les plus proches. Une parcelle sans GPS n'est pas interrogée.</p>
+  </div>
+  <p class="footnote">Exemple réalisé avec des données météo de démonstration.</p>
+  <aside class="notes">
+    <p><b>Le moteur météo (≈ 45 s).</b> Pour chaque parcelle géolocalisée, le service météo regarde d'abord le cache en base (30 minutes), sinon appelle OpenWeatherMap : météo actuelle et prévisions toutes les 3 heures.</p>
+    <p>Une fonction pure, <code>analyserMeteo</code>, applique les règles sur les 72 prochaines heures : gel à 2 °C ou moins, canicule à 40 °C, forte chaleur à 35 °C, pluie si la probabilité dépasse 60 %.</p>
+    <p>→ Exemple sur la parcelle de Béja : la nuit de mercredi descend sous 2 °C, l'alerte critique apparaît sur le tableau de bord. → Tri par gravité puis par date.</p>
+    <p>Transition : «&nbsp;<span data-speaker-name="3"></span> va vous présenter l'application elle-même.&nbsp;»</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     12 · LES 10 FONCTIONNALITÉS (CDC §2.2 – 2.3)
+     ====================================================================== -->
+<section class="slide fonctions light" id="fonctions" data-title="Les fonctionnalités" data-speaker="3">
+  <div class="vale vale--band" data-vale="fonctions"></div>
+  <header class="head">
+    <p class="eyebrow rise" style="--i:0">09 · Fonctionnalités</p>
+    <h2 class="title lines"><span class="line"><span data-line style="--i:0">Les <em>10</em> fonctionnalités du cahier des charges.</span></span></h2>
+  </header>
+  <div class="deal">
+    <article class="fcard" style="--n:0"><b>F01</b><i class="ic" data-ic="userCheck"></i><h3>Authentification</h3><p>inscription, connexion, déconnexion</p></article>
+    <article class="fcard" style="--n:1"><b>F02</b><i class="ic" data-ic="map"></i><h3>Parcelles</h3><p>CRUD, GPS, type de sol</p></article>
+    <article class="fcard" style="--n:2"><b>F03</b><i class="ic" data-ic="sprout"></i><h3>Cultures</h3><p>semis, récolte prévue, statut</p></article>
+    <article class="fcard" style="--n:3"><b>F04</b><i class="ic" data-ic="droplets"></i><h3>Interventions</h3><p>arrosage, taille, labour, traitement</p></article>
+    <article class="fcard" style="--n:4"><b>F05</b><i class="ic" data-ic="wheat"></i><h3>Récoltes</h3><p>quantité, date, qualité, prix</p></article>
+    <article class="fcard" style="--n:5"><b>F06</b><i class="ic" data-ic="wallet"></i><h3>Dépenses</h3><p>intrants, main-d'œuvre, matériel</p></article>
+    <article class="fcard" style="--n:6"><b>F07</b><i class="ic" data-ic="trending"></i><h3>Rentabilité</h3><p>marge nette par parcelle</p></article>
+    <article class="fcard" style="--n:7"><b>F08</b><i class="ic" data-ic="snowflake"></i><h3>Alertes météo</h3><p>gel, canicule, pluie</p></article>
+    <article class="fcard" style="--n:8"><b>F09</b><i class="ic" data-ic="chart"></i><h3>Tableau de bord</h3><p>graphiques et alertes en cours</p></article>
+    <article class="fcard" style="--n:9"><b>F10</b><i class="ic" data-ic="wifiOff"></i><h3>Hors ligne</h3><p>saisie sans réseau, synchronisation</p></article>
+  </div>
+  <p class="extras step"><b>En plus&#8239;:</b><span>recherche et filtres</span><span>export CSV</span><span>historique des cultures</span><span>alertes sur le tableau de bord</span><span>validation client + serveur</span><span>espace administrateur</span></p>
+  <aside class="notes">
+    <p><b>Vue d'ensemble (≈ 40 s).</b> Les dix fonctionnalités principales du cahier des charges sont toutes réalisées : authentification, parcelles, cultures, interventions, récoltes, dépenses, rentabilité, alertes météo, tableau de bord et mode hors ligne.</p>
+    <p>→ Ainsi que les fonctionnalités complémentaires : recherche et filtres, export CSV, historique des cultures, notifications d'alertes, double validation, et l'espace administrateur.</p>
+    <p>Voyons-les dans l'application, avec le compte de démonstration de… Salah.</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     13 · PARCELLES & CULTURES (F02, F03)
+     ====================================================================== -->
+<section class="slide feature light" id="f-parcelles" data-title="Parcelles et cultures" data-speaker="3" data-steps="2">
+  <div class="feature-text">
+    <p class="eyebrow rise" style="--i:0">F02 · F03</p>
+    <h2 class="title lines"><span class="line"><span data-line style="--i:0">Parcelles</span></span><span class="line"><span data-line style="--i:1">&amp; <em>cultures</em></span></span></h2>
+    <ul class="points">
+      <li class="rise" style="--i:3"><i class="ic" data-ic="mapPin"></i>Nom, surface, coordonnées GPS, type de sol</li>
+      <li class="rise" style="--i:4"><i class="ic" data-ic="search"></i>Recherche et filtres (sol, cultures en cours)</li>
+      <li class="step" data-step="1"><i class="ic" data-ic="sprout"></i>Cultures&#8239;: semis, récolte prévue, statut</li>
+      <li class="step" data-step="2"><i class="ic" data-ic="history"></i>Historique des cultures passées</li>
+    </ul>
+  </div>
+  <div class="shots">
+    <figure class="frame f-a" data-shot-at="0"><div class="frame-bar"><i></i><i></i><i></i><span>smartagri · Mes parcelles</span></div><img data-asset="shots/parcelles.webp" alt="Liste des parcelles avec recherche et filtres"></figure>
+    <figure class="frame f-b" data-shot-at="1"><div class="frame-bar"><i></i><i></i><i></i><span>smartagri · Oliveraie Nord</span></div><img data-asset="shots/parcelle-cultures.webp" alt="Détail de la parcelle Oliveraie Nord"></figure>
+    <span class="callout" data-show="0" data-frame="a" data-fx="0.3" data-fy="0.23"><b>1</b><em>recherche</em></span>
+    <span class="callout" data-show="0" data-frame="a" data-fx="0.765" data-fy="0.3"><b>2</b><em>filtres</em></span>
+    <span class="callout" data-show="1" data-frame="b" data-fx="0.245" data-fy="0.335"><b>3</b><em>météo de la parcelle</em></span>
+    <span class="callout" data-show="2" data-frame="b" data-fx="0.44" data-fy="0.8"><b>4</b><em>en cours / historique</em></span>
+  </div>
+  <aside class="notes">
+    <p><b>Parcelles et cultures (≈ 35 s).</b> La liste des parcelles de Salah : chacune avec sa surface, son type de sol, ses coordonnées GPS et sa marge. Recherche plein texte et filtres.</p>
+    <p>→ Le détail d'une parcelle réunit la météo locale, la rentabilité et cinq onglets. → Les cultures ont un statut «&nbsp;en cours&nbsp;» ou «&nbsp;terminé&nbsp;» : l'historique des campagnes passées reste consultable.</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     14 · INTERVENTIONS & RÉCOLTES (F04, F05)
+     ====================================================================== -->
+<section class="slide feature light" id="f-suivi" data-title="Interventions et récoltes" data-speaker="3" data-steps="1">
+  <div class="feature-text">
+    <p class="eyebrow rise" style="--i:0">F04 · F05</p>
+    <h2 class="title lines"><span class="line"><span data-line style="--i:0">Le journal</span></span><span class="line"><span data-line style="--i:1">de la <em>parcelle</em></span></span></h2>
+    <ul class="points">
+      <li class="rise" style="--i:3"><i class="ic" data-ic="droplets"></i>8 types d'intervention, chacun son icône</li>
+      <li class="rise" style="--i:4"><i class="ic" data-ic="flask"></i>Produit utilisé et dose (nombre validé)</li>
+      <li class="rise" style="--i:5"><i class="ic" data-ic="filter"></i>Filtres par type et par période</li>
+      <li class="step" data-step="1"><i class="ic" data-ic="wheat"></i>Récoltes&#8239;: kg, date, qualité, prix de vente</li>
+    </ul>
+    <div class="icon-row rise" style="--i:6"><span class="it it-sky"><i class="ic" data-ic="droplets"></i>Arrosage</span><span class="it it-violet"><i class="ic" data-ic="scissors"></i>Taille</span><span class="it it-amber"><i class="ic" data-ic="shovel"></i>Labour</span><span class="it it-red"><i class="ic" data-ic="flask"></i>Traitement</span></div>
+  </div>
+  <div class="shots">
+    <figure class="frame f-a" data-shot-at="0"><div class="frame-bar"><i></i><i></i><i></i><span>Oliveraie Nord · Interventions</span></div><img data-asset="shots/parcelle-interventions.webp" alt="Journal des interventions avec icônes"></figure>
+    <figure class="frame f-b" data-shot-at="1"><div class="frame-bar"><i></i><i></i><i></i><span>Oliveraie Nord · Récoltes</span></div><img data-asset="shots/parcelle-recoltes.webp" alt="Récoltes de la parcelle"></figure>
+    <span class="callout callout--right" data-show="0" data-frame="a" data-fx="0.222" data-fy="0.39"><b>1</b><em>filtres par type</em></span>
+    <span class="callout" data-show="0" data-frame="a" data-fx="0.565" data-fy="0.818"><b>2</b><em>produit + dose</em></span>
+    <span class="callout" data-show="1" data-frame="b" data-fx="0.81" data-fy="0.775"><b>3</b><em>total = kg × prix</em></span>
+  </div>
+  <aside class="notes">
+    <p><b>Interventions et récoltes (≈ 35 s).</b> Le journal de la parcelle : arrosage, taille, labour, traitement phytosanitaire, fertilisation… chaque type a son icône et sa couleur, comme demandé au §4.1. On note le produit et la dose, et on filtre par type ou par période.</p>
+    <p>→ Les récoltes : quantité en kilos, date, qualité et prix de vente unitaire — c'est ce qui alimente le calcul de rentabilité.</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     15 · DÉPENSES, RENTABILITÉ & EXPORT (F06, F07)
+     ====================================================================== -->
+<section class="slide feature light" id="f-finances" data-title="Dépenses et rentabilité" data-speaker="3" data-steps="1">
+  <div class="feature-text">
+    <p class="eyebrow rise" style="--i:0">F06 · F07 · export</p>
+    <h2 class="title lines"><span class="line"><span data-line style="--i:0">Enfin, le <em>vrai</em></span></span><span class="line"><span data-line style="--i:1">chiffre de chaque parcelle</span></span></h2>
+    <div class="formula rise" style="--i:3">
+      <p class="f-label">Marge nette</p>
+      <p class="f-eq"><span class="f-pos">Σ (kg × prix)</span><span class="f-op">−</span><span class="f-neg">Σ dépenses</span></p>
+    </div>
+    <ul class="points">
+      <li class="rise" style="--i:4"><i class="ic" data-ic="wallet"></i>Dépenses par catégorie et par parcelle</li>
+      <li class="rise" style="--i:5"><i class="ic" data-ic="chart"></i>Comparaison des parcelles en graphique</li>
+      <li class="step" data-step="1"><i class="ic" data-ic="download"></i>Export CSV (rentabilité, interventions)</li>
+    </ul>
+  </div>
+  <div class="shots">
+    <figure class="frame f-a" data-shot-at="0"><div class="frame-bar"><i></i><i></i><i></i><span>smartagri · Finances &amp; rentabilité</span></div><img data-asset="shots/finances.webp" alt="Page Finances et rentabilité"></figure>
+    <figure class="frame f-b" data-shot-at="1"><div class="frame-bar"><i></i><i></i><i></i><span>smartagri · Finances (détail)</span></div><img data-asset="shots/finances-bas.webp" alt="Détail financier par parcelle et dépenses par catégorie"></figure>
+    <span class="callout" data-show="0" data-frame="a" data-fx="0.535" data-fy="0.6"><b>1</b><em>Maraîchage&#8239;: déficitaire</em></span>
+    <span class="callout callout--right" data-show="1" data-frame="a" data-fx="0.665" data-fy="0.135"><b>2</b><em>export CSV</em></span>
+  </div>
+  <aside class="notes">
+    <p><b>Finances (≈ 40 s).</b> Chaque dépense est rattachée à une parcelle et à une catégorie : intrants, main-d'œuvre, matériel, transport, énergie.</p>
+    <p>La marge nette est calculée par le serveur : somme des récoltes (quantité × prix) moins la somme des dépenses. On voit tout de suite que le maraîchage du Cap Bon est déficitaire cette année — la pompe remplacée en août pèse lourd. C'est exactement l'information que Salah n'avait pas sur papier.</p>
+    <p>→ Les données s'exportent en CSV, lisible directement dans Excel.</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     16 · TABLEAU DE BORD & ALERTES (F08, F09)
+     ====================================================================== -->
+<section class="slide feature light" id="f-dashboard" data-title="Tableau de bord" data-speaker="3" data-steps="1">
+  <div class="feature-text">
+    <p class="eyebrow rise" style="--i:0">F08 · F09</p>
+    <h2 class="title lines"><span class="line"><span data-line style="--i:0">Tout le domaine</span></span><span class="line"><span data-line style="--i:1">en <em>un coup d'œil</em></span></span></h2>
+    <ul class="points">
+      <li class="rise" style="--i:3"><i class="ic" data-ic="bell"></i>Alertes en cours, les plus graves d'abord</li>
+      <li class="rise" style="--i:4"><i class="ic" data-ic="gauge"></i>Parcelles, cultures actives, récoltes, rentabilité</li>
+      <li class="step" data-step="1"><i class="ic" data-ic="chart"></i>Évolution des récoltes, répartition des dépenses</li>
+      <li class="step" data-step="1"><i class="ic" data-ic="history"></i>Activité récente du domaine</li>
+    </ul>
+  </div>
+  <div class="shots">
+    <figure class="frame f-a" data-shot-at="0"><div class="frame-bar"><i></i><i></i><i></i><span>smartagri · Tableau de bord</span></div><img data-asset="shots/dashboard.webp" alt="Tableau de bord avec alertes météo"></figure>
+    <figure class="frame f-b" data-shot-at="1"><div class="frame-bar"><i></i><i></i><i></i><span>smartagri · Tableau de bord (suite)</span></div><img data-asset="shots/dashboard-bas.webp" alt="Graphiques du tableau de bord"></figure>
+    <span class="callout" data-show="0" data-frame="a" data-fx="0.69" data-fy="0.272"><b>1</b><em>gel à Béja</em></span>
+    <span class="callout" data-show="0" data-frame="a" data-fx="0.7" data-fy="0.375"><b>2</b><em>pluie au Cap Bon</em></span>
+    <span class="callout" data-show="0" data-frame="a" data-fx="0.565" data-fy="0.53"><b>3</b><em>indicateurs</em></span>
+  </div>
+  <p class="footnote">Captures de l'application réelle, compte de démonstration · météo simulée.</p>
+  <aside class="notes">
+    <p><b>Tableau de bord (≈ 35 s).</b> Dès la connexion, Salah voit les alertes en cours : le gel annoncé à Béja en rouge, la pluie au Cap Bon en bleu. Puis les indicateurs : parcelles, cultures actives, récoltes du mois et rentabilité globale.</p>
+    <p>→ Plus bas, les graphiques Recharts : évolution des récoltes sur douze mois, répartition des dépenses, et l'activité récente.</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     17 · MODE HORS LIGNE (F10)
+     ====================================================================== -->
+<section class="slide offline light" id="horsligne" data-title="Mode hors ligne" data-speaker="3" data-steps="2">
+  <div class="grid-bg"></div>
+  <header class="head">
+    <p class="eyebrow rise" style="--i:0">F10 · Hors ligne</p>
+    <h2 class="title lines"><span class="line"><span data-line style="--i:0">Pas de réseau au fond du champ&#8239;?</span></span><span class="line"><span data-line style="--i:1"><em>Aucune saisie perdue.</em></span></span></h2>
+  </header>
+  <div class="sync-scene" data-sync>
+    <div class="net-state"><span class="ns ns-on"><i class="ic" data-ic="wifi"></i>En ligne</span><span class="ns ns-off"><i class="ic" data-ic="wifiOff"></i>Hors ligne</span><span class="ns ns-back"><i class="ic" data-ic="refresh"></i>Réseau retrouvé</span></div>
+    <div class="lane">
+      <div class="actor a-app"><i class="ic" data-ic="phone"></i><b>Application</b><span>React</span></div>
+      <div class="actor a-sw"><i class="ic" data-ic="package"></i><b>Service Worker</b><span>Workbox</span></div>
+      <div class="actor a-api"><i class="ic" data-ic="server"></i><b>API</b><span>Express</span></div>
+      <div class="queue"><p>File d'attente</p><span class="q-item">POST /depenses · 180 DT</span><small>IndexedDB · gardée 7 jours</small></div>
+      <span class="dot d-1"></span><span class="dot d-2"></span><span class="dot d-3"></span>
+      <span class="cut"></span>
+    </div>
+  </div>
+  <div class="evidence">
+    <figure class="ev ev-form" data-show="0"><figcaption>Salah saisit une dépense de 180&nbsp;DT…</figcaption><img data-asset="shots/off-form.webp" alt="Formulaire Nouvelle dépense"></figure>
+    <figure class="ev ev-toast" data-show="1"><figcaption>… sans réseau&#8239;: l'application le prévient</figcaption><img data-asset="shots/off-toast.webp" alt="Notification : l'action sera synchronisée au retour du réseau"></figure>
+    <figure class="ev ev-row" data-show="1"><figcaption>la dépense apparaît, marquée «&#8239;À synchroniser&#8239;»</figcaption><img data-asset="shots/off-row-pending.webp" alt="Ligne de dépense à synchroniser"></figure>
+    <figure class="ev ev-row ev-synced" data-show="2"><figcaption>réseau retrouvé&#8239;: envoyée automatiquement</figcaption><img data-asset="shots/off-row-synced.webp" alt="Ligne de dépense synchronisée"></figure>
+    <figure class="ev ev-marge" data-show="2"><figcaption>et la rentabilité se met à jour</figcaption><img data-asset="shots/off-marge.webp" alt="Marge nette mise à jour"></figure>
+  </div>
+  <ul class="offline-facts">
+    <li class="rise" style="--i:4"><b>Précache</b>l'application s'ouvre sans réseau</li>
+    <li class="rise" style="--i:5"><b>GET /api</b>réseau d'abord, sinon cache (30 j)</li>
+    <li class="rise" style="--i:6"><b>POST · PUT · DELETE</b>mis en file, réponse 202</li>
+    <li class="rise" style="--i:7"><b>Reconnexion</b>rejeu dans l'ordre, cache rafraîchi</li>
+  </ul>
+  <aside class="notes">
+    <p><b>Hors ligne (≈ 50 s).</b> En ligne, chaque lecture passe par le réseau et est gardée en cache par le Service Worker.</p>
+    <p>→ Sans réseau, Salah ajoute une dépense de 180 DT. Le Service Worker intercepte le POST, le range dans une file d'attente (IndexedDB, gardée 7 jours), répond 202 et met à jour l'affichage avec un badge «&nbsp;en attente&nbsp;».</p>
+    <p>→ Dès que le réseau revient, la file est rejouée dans l'ordre, le cache est rafraîchi et Salah reçoit une confirmation. Ce sont de vraies captures de l'application.</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     18 · DÉMONSTRATION (galerie + bouton direct)
+     ====================================================================== -->
+<section class="slide demo dark" id="demo" data-title="Démonstration" data-speaker="3" data-steps="1">
+  <div class="fly" data-fly>
+    <img data-asset="shots/dashboard.webp" alt="" data-z="0">
+    <img data-asset="shots/parcelles.webp" alt="">
+    <img data-asset="shots/parcelle-interventions.webp" alt="">
+    <img data-asset="shots/finances.webp" alt="">
+    <img data-asset="shots/landing.webp" alt="">
+    <img data-asset="shots/parcelle-rentabilite.webp" alt="">
+    <img data-asset="shots/admin.webp" alt="">
+    <img data-asset="shots/parcelle-beja.webp" alt="">
+    <img data-asset="shots/login.webp" alt="">
+    <img data-asset="shots/profil.webp" alt="">
+  </div>
+  <div class="demo-veil"></div>
+  <div class="demo-copy">
+    <p class="eyebrow">10 · Démonstration</p>
+    <h2 class="demo-title"><span>Place</span> <span>à la</span> <span>démo.</span></h2>
+    <a class="demo-btn" data-demo-link href="http://localhost:3000" target="_blank" rel="noopener">Ouvrir l'application en direct <span class="demo-btn-ic"><i class="ic" data-ic="external"></i></span></a>
+    <p class="demo-hint">Plan B&#8239;: si le réseau ou le serveur fait défaut, les slides précédentes montrent déjà l'application réelle.</p>
+  </div>
+  <div class="phones step" data-step="1">
+    <figure class="phone"><img data-asset="shots/mobile-dashboard.webp" alt="Tableau de bord sur smartphone"></figure>
+    <figure class="phone"><img data-asset="shots/mobile-parcelles.webp" alt="Parcelles sur smartphone"></figure>
+    <p class="phones-cap">La même application sur smartphone&#8239;: menu adapté, aucun débordement de 390 à 1440&nbsp;px.</p>
+  </div>
+  <aside class="notes">
+    <p><b>Démo (≈ 60 s si en direct).</b> Cliquer «&nbsp;Ouvrir l'application en direct&nbsp;» (backend et frontend lancés avant l'oral). Parcours conseillé : connexion → tableau de bord (alertes) → une parcelle → ajouter une intervention → Finances → export CSV.</p>
+    <p>Si quelque chose ne marche pas : revenir ici et passer à la suite, les captures précédentes sont réelles.</p>
+    <p>→ La version mobile.</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     19 · QUALITÉ : tests, performances, responsive
+     ====================================================================== -->
+<section class="slide qualite light" id="qualite" data-title="Qualité et tests" data-speaker="3">
+  <div class="vale vale--band" data-vale="qualite"></div>
+  <header class="head">
+    <p class="eyebrow rise" style="--i:0">11 · Qualité</p>
+    <h2 class="title lines"><span class="line"><span data-line style="--i:0">Testé, mesuré, <em>vérifié</em>.</span></span></h2>
+  </header>
+  <div class="metrics">
+    <article class="metric glass rise" style="--i:2"><p class="big"><span data-count="68">68</span></p><h3>tests backend</h3><p>Jest + Supertest&#8239;: auth, CRUD, validation, isolation, export, météo</p></article>
+    <article class="metric glass rise" style="--i:3"><p class="big"><span data-count="27">27</span></p><h3>tests frontend</h3><p>Vitest&#8239;: validation, formats, icônes, constantes</p></article>
+    <article class="metric glass rise" style="--i:4"><p class="big">&lt;&nbsp;<span data-count="3">3</span>&nbsp;s</p><h3>chargement</h3><p>LCP mesuré en 4G lente + CPU ×4&#8239;: accueil 2,3&nbsp;s, tableau de bord 2,9&nbsp;s</p></article>
+    <article class="metric glass rise" style="--i:5"><p class="big"><span data-count="8">8</span>&nbsp;Mo</p><h3>modèle 3D optimisé</h3><p>33,7&nbsp;Mo → 8&nbsp;Mo (WebP + meshopt), chargé à part</p></article>
+  </div>
+  <p class="quality-strip rise" style="--i:7"><span><i class="ic" data-ic="check"></i>0 erreur de lint (oxlint)</span><span><i class="ic" data-ic="check"></i>Parcours complet vérifié dans le navigateur</span><span><i class="ic" data-ic="check"></i>Responsive&#8239;: 9 pages sans débordement à 390&nbsp;px</span></p>
+  <aside class="notes">
+    <p><b>Qualité (≈ 30 s).</b> 68 tests automatisés côté backend avec Jest et Supertest — authentification, CRUD, validation, isolation entre comptes, export, alertes — et 27 côté frontend avec Vitest.</p>
+    <p>Le temps de chargement reste sous les 3 secondes exigées, même en 4G lente. Le modèle 3D de la page d'accueil est passé de 33,7 à 8 Mo. Et toutes les pages s'adaptent au mobile.</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     20 · PERSPECTIVES
+     ====================================================================== -->
+<section class="slide perspectives light" id="perspectives" data-title="Perspectives" data-speaker="3">
+  <div class="vale vale--wide" data-vale="perspectives"></div>
+  <header class="head head--center">
+    <p class="eyebrow rise" style="--i:0">12 · Et après&#8239;?</p>
+    <h2 class="title lines"><span class="line"><span data-line style="--i:0">La suite de la <em>saison</em>.</span></span></h2>
+  </header>
+  <div class="next">
+    <article class="glass next-card rise" style="--i:2"><i class="ic" data-ic="map"></i><h3>Carte interactive</h3><p>les parcelles sur une carte, dessinées au doigt</p></article>
+    <article class="glass next-card rise" style="--i:3"><i class="ic" data-ic="thermometer"></i><h3>Capteurs IoT</h3><p>humidité du sol pour déclencher l'arrosage</p></article>
+    <article class="glass next-card rise" style="--i:4"><i class="ic" data-ic="bell"></i><h3>Notifications push</h3><p>l'alerte gel arrive même application fermée</p></article>
+    <article class="glass next-card rise" style="--i:5"><i class="ic" data-ic="globe"></i><h3>Interface en arabe</h3><p>pour toucher tous les agriculteurs</p></article>
+    <article class="glass next-card rise" style="--i:6"><i class="ic" data-ic="users"></i><h3>Coopératives</h3><p>plusieurs membres sur une même exploitation</p></article>
+  </div>
+  <aside class="notes">
+    <p><b>Perspectives (≈ 20 s).</b> Les pistes exclues du périmètre actuel : une carte interactive des parcelles, des capteurs d'humidité du sol, des notifications push, une interface en arabe et la gestion des coopératives à plusieurs membres.</p>
+  </aside>
+</section>
+
+<!-- ======================================================================
+     21 · MERCI (Cloud Ledge Hero)
+     ====================================================================== -->
+<section class="slide merci" id="merci" data-title="Merci" data-speaker="3" data-chrome="off">
+  <div class="cle" data-ledge>
+    <div class="cle-l cle-sky"><div class="cle-drift"><img data-asset="ledge/sky.webp" alt=""></div></div>
+    <div class="cle-mist"><i></i><i></i></div>
+    <div class="cle-wordlayer">
+      <p class="cle-eyebrow">Smart Agri — de la part de toute l'équipe</p>
+      <h2 class="cle-word" aria-label="Merci"></h2>
+    </div>
+    <div class="cle-l cle-land">
+      <div class="cle-landin">
+        <img data-asset="ledge/cliff.webp" alt="">
+        <svg class="cle-wires" viewBox="0 0 1536 1024" preserveAspectRatio="none" aria-hidden="true"><g class="cle-sway"><path pathLength="1" d="M417 357 Q188.5 413.5 -40 402"/><path pathLength="1" d="M471 344 Q215.5 392 -40 380"/></g></svg>
+        <div class="cle-glow"><i></i><b></b></div>
+      </div>
+    </div>
+    <div class="cle-grain"></div>
+    <div class="cle-vig"></div>
+    <div class="cle-ui">
+      <div class="cle-side">
+        <p class="cle-blurb">Merci de votre attention. Nous répondons maintenant à vos questions, et l'application est prête pour une démonstration en direct.</p>
+        <a class="cle-cta" data-demo-link href="http://localhost:3000" target="_blank" rel="noopener">Questions &amp; démo <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.8 12.7 8l-4.2 4.2"/></svg></a>
+      </div>
+      <div class="cle-foot">
+        <span class="cle-brand"><svg class="cle-globe" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.5"/><path d="M1.5 18h33M4.6 9.5h26.8M4.6 26.5h26.8"/><ellipse cx="18" cy="18" rx="7" ry="16.5"/><ellipse cx="18" cy="18" rx="12.5" ry="16.5"/><ellipse cx="18" cy="18" rx="2.5" ry="16.5"/></svg>Smart Agri</span>
+        <span class="cle-note">ENET'Com · 2e année IDSD · 2026–2027</span>
+        <span class="cle-svc" data-team="dots"></span>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <p><b>Merci.</b> «&nbsp;Merci de votre attention. Nous sommes prêts à répondre à vos questions.&nbsp;»</p>
+    <p>Pendant les questions : touche <b>O</b> pour revenir rapidement à une slide précise.</p>
+  </aside>
+</section>
+
+</div><!-- /stage -->
+
+<!-- Habillage du lecteur -->
+<div class="deck-progress"><i></i></div>
+<p class="deck-counter"><span class="dc-mark">Smart Agri</span><span class="dc-n"></span></p>
+<div class="deck-timer" hidden><b>00:00</b><span></span></div>
+<div class="deck-notes" hidden><header><b class="dn-speaker"></b><span class="dn-title"></span><span class="dn-step"></span><span class="dn-time"></span></header><div class="dn-body"></div><footer class="dn-next"></footer></div>
+<div class="deck-overview" hidden><p>Aller à une slide (Échap pour fermer)</p><ol></ol></div>
+<div class="deck-help" hidden>
+  <p><b>Raccourcis</b></p>
+  <p><kbd>→</kbd> <kbd>Espace</kbd> <kbd>Entrée</kbd> suivant · <kbd>←</kbd> précédent</p>
+  <p><kbd>N</kbd> notes · <kbd>P</kbd> fenêtre orateur · <kbd>T</kbd> minuteur · <kbd>O</kbd> plan · <kbd>F</kbd> plein écran</p>
+  <p><kbd>Début</kbd> / <kbd>Fin</kbd> première / dernière slide · numéro + <kbd>Entrée</kbd> pour sauter</p>
+</div>
+<div class="deck-loader"><span></span></div>
+</div><!-- /deck -->
+
+<script src="deck.js"></script>
+<script src="scenes.js"></script>
+<script src="story.js"></script>
+<script src="ledge.js"></script>
+</body>
+</html>

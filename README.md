@@ -11,7 +11,7 @@ Application web progressive (PWA) pour la gestion numérique des exploitations a
 ## 📋 Fonctionnalités
 
 - ✅ **Authentification** (inscription, connexion, JWT, mots de passe hachés avec bcrypt)
-- ✅ **Gestion des parcelles** (CRUD, géolocalisation GPS, type de sol, recherche et filtres)
+- ✅ **Gestion des parcelles** (CRUD, géolocalisation GPS, choix de l'emplacement sur une carte satellite ou plan, type de sol, recherche et filtres)
 - ✅ **Suivi des cultures** (semis, récolte prévue, statut, historique des cultures passées)
 - ✅ **Enregistrement des interventions** (arrosage, taille, labour, traitement phytosanitaire… une icône par type, recherche et filtres)
 - ✅ **Suivi des récoltes** (quantité, date, qualité, prix)
@@ -36,6 +36,7 @@ Application web progressive (PWA) pour la gestion numérique des exploitations a
 | Validation | express-validator (serveur), mêmes règles côté client |
 | API externe | OpenWeatherMap |
 | Graphiques | Recharts |
+| Carte | Leaflet (fonds Esri satellite et OpenStreetMap, recherche de lieux Nominatim, sans clé API) |
 | PWA | Service Workers + Workbox (vite-plugin-pwa) |
 | Tests | Jest + Supertest (backend), Vitest + Testing Library (frontend) |
 | Version Control | Git & GitHub |

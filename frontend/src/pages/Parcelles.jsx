@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   LuPlus,
@@ -24,6 +24,13 @@ import { DATA_CHANGED } from '../services/offlineSync';
 import { TYPES_SOL } from '../constants/agri';
 import { validateParcelle, firstError, MAX_DECIMAL } from '../utils/validation';
 import { formatNombre } from '../utils/format';
+import {
+  toLatLng,
+  formatCoord,
+  parcellesGeolocalisees,
+  positionActuelle,
+  messageGeolocalisation,
+} from '../utils/geo';
 import FieldError from '../components/FieldError';
 import PageLoader from '../components/PageLoader';
 import toast from 'react-hot-toast';
@@ -61,6 +68,11 @@ export default function Parcelles() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [formErrors, setFormErrors] = useState({});
   const [searchParams, setSearchParams] = useSearchParams();
+  // Carte de choix de l'emplacement : Leaflet est chargé au premier clic sur « Choisir sur la carte ».
+  const [MapPicker, setMapPicker] = useState(null);
+  const [showMap, setShowMap] = useState(false);
+  const [loadingMap, setLoadingMap] = useState(false);
+  const mapButtonRef = useRef(null);
 
   const loadParcelles = useCallback(async () => {
     try {
@@ -99,6 +111,7 @@ export default function Parcelles() {
     setFormErrors({});
     setEditingId(null);
     setShowForm(false);
+    setShowMap(false);
   };
 
   const updateField = (field, value) => {
@@ -130,33 +143,48 @@ export default function Parcelles() {
     }
   };
 
-  const fillMyPosition = () => {
-    if (!navigator.geolocation) {
-      toast.error("La géolocalisation n'est pas disponible sur cet appareil.");
-      return;
-    }
+  const setCoordinates = ({ lat, lng }) => {
+    setForm((current) => ({ ...current, latitude: formatCoord(lat), longitude: formatCoord(lng) }));
+    setFormErrors((current) => ({ ...current, latitude: undefined, longitude: undefined }));
+  };
+
+  const fillMyPosition = async () => {
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setForm((current) => ({
-          ...current,
-          latitude: position.coords.latitude.toFixed(6),
-          longitude: position.coords.longitude.toFixed(6),
-        }));
-        setFormErrors((current) => ({ ...current, latitude: undefined, longitude: undefined }));
-        setLocating(false);
-        toast.success('Position GPS renseignée.');
-      },
-      (error) => {
-        setLocating(false);
-        toast.error(
-          error.code === 1
-            ? "Autorisez l'accès à votre position pour utiliser cette fonction."
-            : 'Position introuvable : saisissez les coordonnées manuellement.'
-        );
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
+    try {
+      setCoordinates(await positionActuelle());
+      toast.success('Position GPS renseignée.');
+    } catch (error) {
+      toast.error(messageGeolocalisation(error));
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  const openMap = async () => {
+    if (!MapPicker) {
+      setLoadingMap(true);
+      try {
+        const module = await import('../components/MapPicker');
+        setMapPicker(() => module.default);
+      } catch {
+        toast.error('Impossible de charger la carte : saisissez les coordonnées ou utilisez votre position.');
+        return;
+      } finally {
+        setLoadingMap(false);
+      }
+    }
+    setShowMap(true);
+  };
+
+  const closeMap = () => {
+    setShowMap(false);
+    requestAnimationFrame(() => mapButtonRef.current?.focus());
+  };
+
+  const applyMapPoint = (point) => {
+    setCoordinates(point);
+    toast.success('Emplacement choisi sur la carte.');
+    closeMap();
   };
 
   const handleEdit = (p) => {
@@ -349,17 +377,29 @@ export default function Parcelles() {
                 </div>
               </div>
               <div>
-                <div className="flex items-center justify-between mb-1">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 mb-1">
                   <span className="text-sm font-medium text-slate-700">Coordonnées GPS</span>
-                  <button
-                    type="button"
-                    onClick={fillMyPosition}
-                    disabled={locating}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#166534] hover:underline disabled:opacity-50"
-                  >
-                    <LuLocateFixed className="w-3.5 h-3.5" />
-                    {locating ? 'Localisation…' : 'Utiliser ma position'}
-                  </button>
+                  <div className="flex items-center gap-4">
+                    <button
+                      ref={mapButtonRef}
+                      type="button"
+                      onClick={openMap}
+                      disabled={loadingMap}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#166534] hover:underline disabled:opacity-50"
+                    >
+                      <LuMap className="w-3.5 h-3.5" />
+                      {loadingMap ? 'Chargement de la carte…' : 'Choisir sur la carte'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={fillMyPosition}
+                      disabled={locating}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#166534] hover:underline disabled:opacity-50"
+                    >
+                      <LuLocateFixed className="w-3.5 h-3.5" />
+                      {locating ? 'Localisation…' : 'Utiliser ma position'}
+                    </button>
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
@@ -431,6 +471,16 @@ export default function Parcelles() {
             </form>
           </div>
         </div>
+      )}
+
+      {/* Choix de l'emplacement sur la carte (au-dessus du formulaire) */}
+      {showForm && showMap && MapPicker && (
+        <MapPicker
+          initial={toLatLng(form.latitude, form.longitude)}
+          autres={parcellesGeolocalisees(parcelles, editingId)}
+          onConfirm={applyMapPoint}
+          onClose={closeMap}
+        />
       )}
 
       {/* Parcelles Grid */}

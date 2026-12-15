@@ -1,5 +1,7 @@
 // Valeurs autorisées côté serveur.
 // À garder alignées avec frontend/src/constants/agri.js.
+
+
 module.exports = {
   TYPES_INTERVENTION: [
     'Arrosage',

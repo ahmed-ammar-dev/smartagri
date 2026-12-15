@@ -1,13 +1,17 @@
+//contollers ycomnincow back m3a base donnes
+//implimentattion 
+//couche bin bd w routes mte3i 
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const pool = require('../config/database');
 
 const EMAIL_TAKEN = 'Cet email est déjà utilisé.';
 
+//chaine de caracter chiffre 
 function signToken(user) {
   return jwt.sign(
     { id: user.id, email: user.email, role: user.role },
-    process.env.JWT_SECRET,
+    process.env.JWT_SECRET, // clé secrète pour signer le token (à garder confidentielle)(chiffrage)(mafama hata serveur a5r yejem yafhemha)
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );
 }
@@ -21,12 +25,13 @@ const publicUser = (user) => ({
 });
 
 // Inscription
+//req = requete  ily bech tjy mel front   w res = reponse chnowa ena bech nb3th  
 exports.register = async (req, res) => {
   try {
     const { nom, email, mot_de_passe } = req.body;
 
     // Vérifier si l'email existe déjà (sans tenir compte des majuscules)
-    const existing = await pool.query('SELECT id FROM utilisateurs WHERE LOWER(email) = LOWER($1)', [email]);
+    const existing = await pool.query('SELECT id FROM utilisateurs WHERE LOWER(email) = LOWER($1)', [email]);//9ADECH  MEN LOGNE MAWJODIN FEL BD B MAIL HAKA 
     if (existing.rows.length > 0) {
       return res.status(409).json({ message: EMAIL_TAKEN });
     }
@@ -41,6 +46,7 @@ exports.register = async (req, res) => {
     );
     const user = result.rows[0];
 
+    //ili bech nab3thou mel back l front (token w user) sous format json
     res.status(201).json({
       message: 'Inscription réussie !',
       user: publicUser(user),
@@ -56,14 +62,14 @@ exports.register = async (req, res) => {
 // Connexion
 exports.login = async (req, res) => {
   try {
-    const { email, mot_de_passe } = req.body;
+    const { email, mot_de_passe } = req.body;  
 
     const result = await pool.query(
       'SELECT * FROM utilisateurs WHERE LOWER(email) = LOWER($1) ORDER BY id LIMIT 1',
       [email]
     );
-    const user = result.rows[0];
-    const isMatch = user ? await bcrypt.compare(mot_de_passe, user.mot_de_passe) : false;
+    const user = result.rows[0]; //star lowl 5ater fy halet login 3ana star wahed
+    const isMatch = user ? await bcrypt.compare(mot_de_passe, user.mot_de_passe) : false; // bech n9arno  mot de passe  apres hachage 
     if (!isMatch) {
       return res.status(401).json({ message: 'Email ou mot de passe incorrect.' });
     }

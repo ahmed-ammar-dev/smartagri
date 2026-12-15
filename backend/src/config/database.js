@@ -1,3 +1,4 @@
+//bech t3ayt lel postgrassql 
 require('dotenv').config();
 const { Pool, types } = require('pg');
 
@@ -7,6 +8,8 @@ const { Pool, types } = require('pg');
 // et chaque modification reculait la date d'un jour.
 types.setTypeParser(1082, (value) => value);
 
+
+// Connexion à la base de données PostgreSQL (mdp sgbd ta3i )
 const pool = new Pool({
   host: process.env.DB_HOST || 'localhost',
   port: parseInt(process.env.DB_PORT) || 5432,

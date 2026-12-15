@@ -114,13 +114,14 @@ exports.getParcelleAlerts = async (req, res, next) => {
 exports.getAlerts = async (req, res, next) => {
   let parcelles;
   try {
+    //await attends le résultat avant de continuer
     const result = await pool.query(
       `SELECT id, nom, latitude, longitude FROM parcelles
        WHERE id_utilisateur = $1 AND latitude IS NOT NULL AND longitude IS NOT NULL
        ORDER BY nom`,
       [req.user.id]
     );
-    parcelles = result.rows;
+    parcelles = result.rows; //array de parcelles 
   } catch (error) {
     return next(error);
   }
